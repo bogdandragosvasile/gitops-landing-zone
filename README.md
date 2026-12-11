@@ -15,10 +15,10 @@ bootstrap it starts by itself on every boot. No passwords to type, no `.env`.
 The repository is built to be operated by an AI coding agent. Open it in
 Claude Code, Codex, Cursor, Gemini CLI or Copilot and say what you want:
 
-> *"Set up the landing zone on this machine."*
-> *"Add alice to the developers group."*
-> *"Deploy my app from ./my-app with a DATABASE_URL secret and SSO."*
-> *"Upgrade everything to the latest versions."*
+- *"Set up the landing zone on this machine."*
+- *"Add alice to the developers group."*
+- *"Deploy my app from ./my-app with a DATABASE_URL secret and SSO."*
+- *"Upgrade everything to the latest versions."*
 
 The agent follows [`AGENTS.md`](AGENTS.md): hard security rules, step-by-step
 playbooks for every common task, and the short list of steps that stay with
