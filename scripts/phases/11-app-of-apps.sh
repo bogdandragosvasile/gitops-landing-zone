@@ -17,4 +17,10 @@ for app in metallb metallb-config external-secrets openbao-store cert-manager ce
     || log_warn "$app is not healthy yet — check: kubectl -n argocd get application $app -o yaml"
 done
 
+# https://gitea.${LZ_DOMAIN}: the selector-less Service needs an EndpointSlice
+# pointing at the compose container. Argo CD excludes EndpointSlices by default,
+# so it is applied here (idempotent).
+render_template "$LZ_ROOT/gitops-repo/manifests/gitea-proxy/endpointslice.yaml" | kubectl apply -f - >/dev/null \
+  && log_ok "gitea-proxy EndpointSlice → ${IP_GITEA}:3000"
+
 kubectl -n argocd get applications

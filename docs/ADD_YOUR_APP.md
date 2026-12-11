@@ -78,6 +78,7 @@ Every Ingress serves HTTPS with a certificate from `lz-ca`, and
 metadata:
   annotations:
     cert-manager.io/cluster-issuer: lz-ca
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
     traefik.ingress.kubernetes.io/router.middlewares: kube-system-lz-https-redirect@kubernetescrd
 spec:
   tls:

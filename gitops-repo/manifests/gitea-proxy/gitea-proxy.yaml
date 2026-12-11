@@ -19,22 +19,6 @@ spec:
       targetPort: 3000
       protocol: TCP
 ---
-apiVersion: discovery.k8s.io/v1
-kind: EndpointSlice
-metadata:
-  name: gitea-compose
-  namespace: gitea-proxy
-  labels:
-    kubernetes.io/service-name: gitea
-addressType: IPv4
-ports:
-  - name: http
-    port: 3000
-    protocol: TCP
-endpoints:
-  - addresses:
-      - ${IP_GITEA}
----
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -42,6 +26,7 @@ metadata:
   namespace: gitea-proxy
   annotations:
     cert-manager.io/cluster-issuer: lz-ca
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
     traefik.ingress.kubernetes.io/router.middlewares: kube-system-lz-https-redirect@kubernetescrd
 spec:
   ingressClassName: traefik

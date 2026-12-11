@@ -16,6 +16,7 @@ grafana:
         secretName: grafana-tls
     annotations:
       cert-manager.io/cluster-issuer: lz-ca
+      traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
       traefik.ingress.kubernetes.io/router.middlewares: kube-system-lz-https-redirect@kubernetescrd
   envValueFrom:
     GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
@@ -75,6 +76,7 @@ prometheus:
         secretName: prometheus-tls
     annotations:
       cert-manager.io/cluster-issuer: lz-ca
+      traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
       traefik.ingress.kubernetes.io/router.middlewares: kube-system-lz-https-redirect@kubernetescrd
   prometheusSpec:
     retention: 7d
