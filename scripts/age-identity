@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# For plain `sops` use outside ./lz:
+#   export SOPS_AGE_KEY_CMD="$PWD/scripts/age-identity"
+#   sops edit secrets/platform.sops.yaml
+# Prints the age identity from systemd-creds (never stored on disk).
+source "$(dirname "$(readlink -f "$0")")/lib/creds.sh"
+lz_age_identity

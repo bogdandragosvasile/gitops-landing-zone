@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Test double for systemd-creds (tests only). Mimics the CLI surface lz uses:
+#   systemd-creds [--user] encrypt --name=N - PATH
+#   systemd-creds [--user] decrypt --name=N PATH -
+# "Encryption" is base64 + an embedded name/scope header — enough to check
+# that lz passes the right name/scope and never writes plaintext.
+set -euo pipefail
+scope=system name="" args=()
+for a in "$@"; do
+  case "$a" in
+    --user) scope=user ;;
+    --name=*) name="${a#--name=}" ;;
+    *) args+=("$a") ;;
+  esac
+done
+cmd="${args[0]}"
+case "$cmd" in
+  encrypt)
+    out="${args[2]}"
+    { printf 'MOCKCRED %s %s\n' "$scope" "$name"; base64 -w0; echo; } > "$out"
+    chmod 0600 "$out" ;;
+  decrypt)
+    in="${args[1]}"
+    read -r magic s n < <(head -1 "$in")
+    [[ "$magic" == MOCKCRED && "$s" == "$scope" && "$n" == "$name" ]] \
+      || { echo "mock systemd-creds: scope/name mismatch ($s/$n vs $scope/$name)" >&2; exit 1; }
+    sed -n 2p "$in" | base64 -d ;;
+  *) echo "mock systemd-creds: unsupported: $*" >&2; exit 2 ;;
+esac

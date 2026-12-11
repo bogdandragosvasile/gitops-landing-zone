@@ -1,0 +1,53 @@
+## Argo CD — used by the bootstrap Helm install (phase 09) and by the
+## self-managing ArgoCD Application. No secrets here: the OIDC client
+## secret, repo credentials and admin hash come from OpenBao via ESO
+## (manifests/argocd/secrets).
+global:
+  domain: argocd.${LZ_DOMAIN}
+
+configs:
+  params:
+    server.insecure: true            # TLS terminates at Traefik
+  cm:
+    url: http://argocd.${LZ_DOMAIN}
+    admin.enabled: "true"            # break-glass; humans use SSO
+    exec.enabled: "false"
+    statusbadge.enabled: "true"
+    oidc.config: |
+      name: FreeIPA (Keycloak)
+      issuer: http://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}
+      clientID: argocd
+      clientSecret: $argocd-oidc:clientSecret
+      cliClientID: argocd-cli
+      enablePKCEAuthentication: true
+      requestedScopes: ["openid", "profile", "email", "groups"]
+      requestedIDTokenClaims:
+        groups:
+          essential: true
+  rbac:
+    scopes: "[groups]"
+    policy.default: ""
+    policy.csv: |
+      g, ${LZ_ADMIN_GROUP}, role:admin
+      g, ${LZ_DEV_GROUP}, role:readonly
+  secret:
+    createSecret: true
+
+server:
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    annotations:
+      traefik.ingress.kubernetes.io/router.entrypoints: web
+
+dex:
+  enabled: false
+notifications:
+  enabled: false
+
+controller:
+  replicas: 1
+repoServer:
+  replicas: 1
+applicationSet:
+  replicas: 1

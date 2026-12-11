@@ -1,0 +1,28 @@
+# Rendered by `./lz service install` when the credential is USER-scoped
+# (systemd >= 256). Installed to ~/.config/systemd/user/@LZ_UNIT@.service
+# `loginctl enable-linger` makes it start at boot without a login session.
+[Unit]
+Description=GitOps Landing Zone (@LZ_ROOT@)
+Documentation=file://@LZ_ROOT@/docs/OPERATIONS.md
+After=default.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# User-scoped credential (`systemd-creds --user encrypt`): bound to this
+# machine AND this user. The per-user manager decrypts it into a private
+# ramfs for this unit; `lz` reads it from $CREDENTIALS_DIRECTORY.
+LoadCredentialEncrypted=@LZ_CRED_NAME@:@LZ_HOME@/.config/credstore.encrypted/@LZ_CRED_NAME@
+RuntimeDirectory=@LZ_NAME@
+RuntimeDirectoryMode=0700
+WorkingDirectory=@LZ_ROOT@
+# The docker daemon may still be coming up right after boot.
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 60); do docker info >/dev/null 2>&1 && exit 0; sleep 2; done; exit 1'
+ExecStart=@LZ_ROOT@/lz start
+ExecStop=@LZ_ROOT@/lz stop
+TimeoutStartSec=20min
+TimeoutStopSec=5min
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

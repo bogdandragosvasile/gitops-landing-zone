@@ -1,0 +1,233 @@
+# ============================================================================
+# Compose-side services of the landing zone. Started by `./lz start` (and by
+# the systemd unit on boot) — not meant to be run with plain `docker compose`:
+# the secret files referenced below only exist in tmpfs while the platform is
+# running, decrypted from SOPS with the systemd-creds-held age identity.
+#
+# Every variable comes from config/lz.conf + config/versions.env.
+# ============================================================================
+name: ${LZ_NAME}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # --------------------------------------------------------------------------
+  # Authoritative DNS for ${LZ_DOMAIN}. k3s CoreDNS forwards the zone here
+  # (coredns-custom ConfigMap), so in-cluster resolution survives restarts
+  # without re-patching NodeHosts.
+  # --------------------------------------------------------------------------
+  dns:
+    image: docker.io/coredns/coredns:${COREDNS_VERSION}
+    container_name: lz-dns
+    restart: unless-stopped
+    command: ["-conf", "/etc/coredns/Corefile"]
+    volumes:
+      - ${LZ_STATE_DIR}/coredns:/etc/coredns:ro
+    networks:
+      gitops:
+        ipv4_address: ${IP_DNS}
+    logging: *logging
+
+  # --------------------------------------------------------------------------
+  # Gitea + PostgreSQL + Actions runner
+  # --------------------------------------------------------------------------
+  gitea-db:
+    image: docker.io/library/postgres:${POSTGRES_VERSION}
+    container_name: gitea-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gitea
+      POSTGRES_DB: gitea
+      POSTGRES_PASSWORD_FILE: /run/secrets/gitea_db_password
+    secrets:
+      - gitea_db_password
+    volumes:
+      # PostgreSQL 18+ keeps PGDATA in a major-versioned subdirectory.
+      - gitea-db-data:/var/lib/postgresql
+    networks:
+      - gitops
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gitea -d gitea"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  gitea:
+    image: docker.io/gitea/gitea:${GITEA_VERSION}
+    container_name: gitea
+    restart: unless-stopped
+    depends_on:
+      gitea-db:
+        condition: service_healthy
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__database__DB_TYPE: postgres
+      GITEA__database__HOST: gitea-db:5432
+      GITEA__database__NAME: gitea
+      GITEA__database__USER: gitea
+      GITEA__database__PASSWD__FILE: /run/secrets/gitea_db_password
+      GITEA__server__DOMAIN: gitea.${LZ_DOMAIN}
+      GITEA__server__SSH_DOMAIN: gitea.${LZ_DOMAIN}
+      GITEA__server__ROOT_URL: http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}/
+      GITEA__server__SSH_PORT: ${GITEA_SSH_PORT}
+      GITEA__server__SSH_LISTEN_PORT: "22"
+      GITEA__server__LFS_START_SERVER: "true"
+      # Accounts come from Keycloak (→ FreeIPA); no self sign-up.
+      GITEA__service__DISABLE_REGISTRATION: "false"
+      GITEA__service__ALLOW_ONLY_EXTERNAL_REGISTRATION: "true"
+      GITEA__service__SHOW_REGISTRATION_BUTTON: "false"
+      GITEA__openid__ENABLE_OPENID_SIGNIN: "false"
+      GITEA__openid__ENABLE_OPENID_SIGNUP: "false"
+      GITEA__oauth2_client__ENABLE_AUTO_REGISTRATION: "true"
+      GITEA__oauth2_client__USERNAME: preferred_username
+      GITEA__oauth2_client__ACCOUNT_LINKING: auto
+      GITEA__actions__ENABLED: "true"
+      # Pre-shared runner registration token (from SOPS).
+      GITEA_RUNNER_REGISTRATION_TOKEN_FILE: /run/secrets/gitea_runner_token
+      # ArgoCD webhooks target the MetalLB ingress IP (private range).
+      GITEA__webhook__ALLOWED_HOST_LIST: private
+      GITEA__metrics__ENABLED: "true"
+    secrets:
+      - gitea_db_password
+      - gitea_runner_token
+    ports:
+      - "${LZ_BIND_ADDR}:${GITEA_HTTP_PORT}:3000"
+      - "${LZ_BIND_ADDR}:${GITEA_SSH_PORT}:22"
+    dns:
+      - ${IP_DNS}
+    volumes:
+      - gitea-data:/data
+      - /etc/localtime:/etc/localtime:ro
+    networks:
+      gitops:
+        ipv4_address: ${IP_GITEA}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/api/healthz >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    logging: *logging
+
+  gitea-runner:
+    image: docker.io/gitea/act_runner:${ACT_RUNNER_VERSION}
+    container_name: gitea-runner
+    restart: unless-stopped
+    depends_on:
+      gitea:
+        condition: service_healthy
+    environment:
+      GITEA_INSTANCE_URL: http://gitea:3000
+      GITEA_RUNNER_REGISTRATION_TOKEN_FILE: /run/secrets/gitea_runner_token
+      GITEA_RUNNER_NAME: lz-runner
+      GITEA_RUNNER_LABELS: "ubuntu-latest:docker://node:24-bookworm,ubuntu-24.04:docker://node:24-bookworm"
+    secrets:
+      - gitea_runner_token
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - gitea-runner-data:/data
+    networks:
+      - gitops
+    logging: *logging
+
+  # --------------------------------------------------------------------------
+  # OpenBao — runtime source of truth for every secret. Raft storage, TLS
+  # from the landing-zone CA, auto-unsealed by the static seal key that
+  # `lz start` decrypts into tmpfs.
+  # --------------------------------------------------------------------------
+  openbao:
+    image: quay.io/openbao/openbao:${OPENBAO_VERSION}
+    container_name: openbao
+    restart: unless-stopped
+    command: ["server", "-config=/openbao/config/openbao.hcl"]
+    environment:
+      BAO_ADDR: https://127.0.0.1:${OPENBAO_PORT}
+      BAO_CACERT: /openbao/tls/ca.crt
+      SKIP_SETCAP: "true"
+    secrets:
+      - source: openbao_seal_key
+        target: /openbao/secrets/seal.key
+      - source: openbao_tls_key
+        target: /openbao/tls/tls.key
+    volumes:
+      - openbao-data:/openbao/file
+      - ${LZ_STATE_DIR}/openbao/config:/openbao/config:ro
+      - ${LZ_STATE_DIR}/openbao/tls/ca.crt:/openbao/tls/ca.crt:ro
+      - ${LZ_STATE_DIR}/openbao/tls/tls.crt:/openbao/tls/tls.crt:ro
+    ports:
+      - "${LZ_BIND_ADDR}:${OPENBAO_PORT}:8200"
+    dns:
+      - ${IP_DNS}
+    networks:
+      gitops:
+        ipv4_address: ${IP_OPENBAO}
+    logging: *logging
+
+  # --------------------------------------------------------------------------
+  # FreeIPA — users, groups, Kerberos. Keycloak federates it over LDAPS.
+  # systemd runs inside the container; it needs a writable cgroup. On rootful
+  # docker the upstream-preferred alternative is userns-remap (see
+  # docs/TROUBLESHOOTING.md). Privileged mode is NOT supported upstream.
+  # --------------------------------------------------------------------------
+  freeipa:
+    image: quay.io/freeipa/freeipa-server:${FREEIPA_IMAGE_TAG}
+    container_name: freeipa
+    hostname: ipa.${LZ_DOMAIN}
+    restart: unless-stopped
+    read_only: true
+    cgroup: host
+    stop_signal: SIGRTMIN+3
+    stop_grace_period: 2m
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "0"
+    environment:
+      # We do not run IPA's integrated DNS; don't try to update records.
+      IPA_SERVER_IP: no-update
+    secrets:
+      - source: freeipa_install_options
+        target: /data/ipa-server-install-options
+    volumes:
+      - freeipa-data:/data
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    dns:
+      - ${IP_DNS}
+    networks:
+      gitops:
+        ipv4_address: ${IP_FREEIPA}
+    healthcheck:
+      test: ["CMD-SHELL", "systemctl is-active --quiet ipa.service"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30m
+    logging: *logging
+
+secrets:
+  gitea_db_password:
+    file: ${LZ_SECRETS_DIR}/gitea_db_password
+  gitea_runner_token:
+    file: ${LZ_SECRETS_DIR}/gitea_runner_token
+  openbao_seal_key:
+    file: ${LZ_SECRETS_DIR}/openbao_seal_key
+  openbao_tls_key:
+    file: ${LZ_SECRETS_DIR}/openbao_tls_key
+  freeipa_install_options:
+    file: ${LZ_SECRETS_DIR}/freeipa_install_options
+
+volumes:
+  gitea-db-data:
+  gitea-data:
+  gitea-runner-data:
+  openbao-data:
+  freeipa-data:
+
+networks:
+  gitops:
+    name: ${DOCKER_NETWORK}
+    external: true

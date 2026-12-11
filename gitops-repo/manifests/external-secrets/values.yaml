@@ -1,0 +1,17 @@
+# External Secrets Operator — used by the bootstrap Helm install (phase 09)
+# and by the ArgoCD Application afterwards.
+installCRDs: true
+serviceAccount:
+  create: true
+  name: external-secrets
+resources:
+  requests: {cpu: 20m, memory: 64Mi}
+  limits: {memory: 256Mi}
+webhook:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
+certController:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}

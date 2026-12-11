@@ -1,0 +1,28 @@
+# Copy to apps/my-app.yaml, adjust, push — the root app picks it up.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: my-app
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: dev
+  source:
+    # Any repo under the org is readable: ArgoCD has an org-wide
+    # credential template (ExternalSecret gitea-repo-creds).
+    repoURL: http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}/${GITEA_ORG}/my-app.git
+    targetRevision: main
+    path: manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: my-app
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

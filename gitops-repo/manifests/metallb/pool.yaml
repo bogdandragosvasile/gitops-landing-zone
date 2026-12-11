@@ -1,0 +1,17 @@
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: lz-pool
+  namespace: metallb-system
+spec:
+  addresses:
+    - ${METALLB_IP_START}-${METALLB_IP_END}
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: lz-l2
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+    - lz-pool

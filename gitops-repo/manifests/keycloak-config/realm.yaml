@@ -1,0 +1,145 @@
+# Realm ${KEYCLOAK_REALM} — applied by keycloak-config-cli (job.yaml) on every
+# sync. $(env:...) placeholders are filled by keycloak-config-cli from the
+# keycloak-config-env Secret (OpenBao → ESO); nothing secret is in git.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-realm
+  namespace: keycloak
+data:
+  realm.yaml: |
+    realm: ${KEYCLOAK_REALM}
+    enabled: true
+    displayName: GitOps Landing Zone
+    sslRequired: none
+    registrationAllowed: false
+    loginWithEmailAllowed: true
+    duplicateEmailsAllowed: false
+    resetPasswordAllowed: false     # passwords are owned by FreeIPA
+    bruteForceProtected: true
+
+    # ---- Users & groups come from FreeIPA (read-only LDAPS federation) ----
+    components:
+      org.keycloak.storage.UserStorageProvider:
+        - name: freeipa
+          providerId: ldap
+          config:
+            enabled: ["true"]
+            priority: ["0"]
+            vendor: ["rhds"]
+            editMode: ["READ_ONLY"]
+            importEnabled: ["true"]
+            syncRegistrations: ["false"]
+            connectionUrl: ["ldaps://ipa.${LZ_DOMAIN}:636"]
+            useTruststoreSpi: ["always"]
+            startTls: ["false"]
+            connectionPooling: ["true"]
+            connectionTimeout: ["5000"]
+            authType: ["simple"]
+            bindDn: ["$(env:LDAP_BIND_DN)"]
+            bindCredential: ["$(env:LDAP_BIND_PASSWORD)"]
+            usersDn: ["cn=users,cn=accounts,${LZ_BASE_DN}"]
+            usernameLDAPAttribute: ["uid"]
+            rdnLDAPAttribute: ["uid"]
+            uuidLDAPAttribute: ["ipaUniqueID"]
+            userObjectClasses: ["inetOrgPerson, organizationalPerson"]
+            searchScope: ["1"]
+            pagination: ["true"]
+            trustEmail: ["true"]
+            allowKerberosAuthentication: ["false"]
+            useKerberosForPasswordAuthentication: ["false"]
+            fullSyncPeriod: ["86400"]
+            changedSyncPeriod: ["300"]
+            batchSizeForSync: ["1000"]
+            cachePolicy: ["DEFAULT"]
+          subComponents:
+            org.keycloak.storage.ldap.mappers.LDAPStorageMapper:
+              - name: freeipa-groups
+                providerId: group-ldap-mapper
+                config:
+                  groups.dn: ["cn=groups,cn=accounts,${LZ_BASE_DN}"]
+                  group.name.ldap.attribute: ["cn"]
+                  group.object.classes: ["groupOfNames"]
+                  preserve.group.inheritance: ["false"]
+                  ignore.missing.groups: ["true"]
+                  membership.ldap.attribute: ["member"]
+                  membership.attribute.type: ["DN"]
+                  membership.user.ldap.attribute: ["uid"]
+                  groups.ldap.filter: ["(|(cn=${LZ_ADMIN_GROUP})(cn=${LZ_DEV_GROUP})(cn=admins))"]
+                  mode: ["READ_ONLY"]
+                  user.roles.retrieve.strategy: ["LOAD_GROUPS_BY_MEMBER_ATTRIBUTE"]
+                  drop.non.existing.groups.during.sync: ["true"]
+
+    # ---- "groups" claim (short names, e.g. ${LZ_ADMIN_GROUP}) ----
+    clientScopes:
+      - name: groups
+        description: FreeIPA group memberships
+        protocol: openid-connect
+        attributes:
+          include.in.token.scope: "true"
+          display.on.consent.screen: "false"
+        protocolMappers:
+          - name: groups
+            protocol: openid-connect
+            protocolMapper: oidc-group-membership-mapper
+            config:
+              claim.name: groups
+              full.path: "false"
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+              introspection.token.claim: "true"
+
+    clients:
+      - clientId: argocd
+        name: Argo CD
+        protocol: openid-connect
+        publicClient: false
+        secret: $(env:OIDC_ARGOCD_SECRET)
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        redirectUris: ["http://argocd.${LZ_DOMAIN}/auth/callback"]
+        webOrigins: ["http://argocd.${LZ_DOMAIN}"]
+        attributes: {pkce.code.challenge.method: S256, post.logout.redirect.uris: "http://argocd.${LZ_DOMAIN}/*"}
+        defaultClientScopes: [web-origins, acr, basic, profile, email, roles, groups]
+      - clientId: argocd-cli
+        name: Argo CD CLI
+        protocol: openid-connect
+        publicClient: true
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        redirectUris: ["http://localhost:8085/auth/callback"]
+        attributes: {pkce.code.challenge.method: S256}
+        defaultClientScopes: [web-origins, acr, basic, profile, email, roles, groups]
+      - clientId: gitea
+        name: Gitea
+        protocol: openid-connect
+        publicClient: false
+        secret: $(env:OIDC_GITEA_SECRET)
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        redirectUris: ["http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}/user/oauth2/keycloak/callback"]
+        webOrigins: ["http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}"]
+        defaultClientScopes: [web-origins, acr, basic, profile, email, roles, groups]
+      - clientId: grafana
+        name: Grafana
+        protocol: openid-connect
+        publicClient: false
+        secret: $(env:OIDC_GRAFANA_SECRET)
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        redirectUris: ["http://grafana.${LZ_DOMAIN}/login/generic_oauth"]
+        webOrigins: ["http://grafana.${LZ_DOMAIN}"]
+        attributes: {pkce.code.challenge.method: S256, post.logout.redirect.uris: "http://grafana.${LZ_DOMAIN}/*"}
+        defaultClientScopes: [web-origins, acr, basic, profile, email, roles, groups]
+      - clientId: openbao
+        name: OpenBao
+        protocol: openid-connect
+        publicClient: false
+        secret: $(env:OIDC_OPENBAO_SECRET)
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        redirectUris:
+          - "https://bao.${LZ_DOMAIN}:${OPENBAO_PORT}/ui/vault/auth/oidc/oidc/callback"
+          - "http://localhost:8250/oidc/callback"
+        defaultClientScopes: [web-origins, acr, basic, profile, email, roles, groups]

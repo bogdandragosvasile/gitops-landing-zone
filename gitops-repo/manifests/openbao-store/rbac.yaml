@@ -1,0 +1,15 @@
+# OpenBao's kubernetes auth validates ESO's projected token via the
+# TokenReview API *using that same token* (no stored reviewer JWT), so the
+# ESO ServiceAccount needs system:auth-delegator.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: external-secrets-openbao-auth-delegator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+  - kind: ServiceAccount
+    name: external-secrets
+    namespace: external-secrets

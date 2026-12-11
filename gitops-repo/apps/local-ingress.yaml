@@ -1,0 +1,31 @@
+# NetworkPolicies: default-deny ingress per platform namespace + allowlists.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: local-ingress
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}/${GITEA_ORG}/${GITEA_REPO}.git
+    targetRevision: main
+    path: manifests/local-ingress
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m

@@ -1,0 +1,74 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(kubectl *)",
+      "Bash(helm *)",
+      "Bash(k3d *)",
+      "Bash(docker *)",
+      "Bash(docker-compose *)",
+      "Bash(argocd *)",
+      "Bash(curl *)",
+      "Bash(openssl *)",
+      "Bash(kustomize *)",
+      "Bash(git *)",
+      "Bash(ls *)",
+      "Bash(wc *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(grep *)",
+      "Bash(cat *)",
+      "Bash(diff *)",
+      "Bash(bash *)",
+      "Bash(source *)",
+      "Bash(echo *)",
+      "Bash(sleep *)",
+      "Bash(export *)",
+      "Bash(find *)",
+      "Read",
+      "Write",
+      "Edit",
+      "Glob",
+      "Grep",
+      "Agent",
+      "Bash(./lz status)",
+      "Bash(./lz phases)",
+      "Bash(./lz doctor)",
+      "Bash(./lz bootstrap *)",
+      "Bash(./lz start)",
+      "Bash(./lz stop)",
+      "Bash(./lz secrets sync)",
+      "Bash(./lz bao *)",
+      "Bash(yq *)",
+      "Bash(tests/*)",
+      "Bash(shellcheck *)",
+      "Bash(kubeconform *)"
+    ],
+    "deny": [
+      "Bash(rm -rf /)",
+      "Bash(kubectl delete namespace kube-system)",
+      "Bash(k3d cluster delete *)",
+      "Bash(./lz secrets export-key*)",
+      "Bash(./lz teardown*)",
+      "Bash(systemd-creds decrypt*)",
+      "Bash(docker compose down -v*)",
+      "Bash(cat /run/*/gitops-lz/secrets/*)"
+    ]
+  },
+  "env": {
+    "GITOPS_REPO": "${AI_LOCAL_DEV:-$HOME/GitHub/gitops-landing-zone}/gitops-repo",
+    "AI_LOCAL_DEV": "${AI_LOCAL_DEV:-$HOME/GitHub/gitops-landing-zone}"
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'echo \"[$(date -u +%Y-%m-%dT%H:%M:%SZ)] WRITE $CLAUDE_FILE_PATH\" >> ${AI_LOCAL_DEV:-$HOME/gitops-landing-zone}/.claude/audit.log 2>/dev/null || true'"
+          }
+        ]
+      }
+    ]
+  }
+}

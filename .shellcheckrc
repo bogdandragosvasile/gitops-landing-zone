@@ -1,0 +1,3 @@
+# Resolve `source "$(dirname "$0")/../lib/x.sh"` relative to each script.
+source-path=SCRIPTDIR
+external-sources=true

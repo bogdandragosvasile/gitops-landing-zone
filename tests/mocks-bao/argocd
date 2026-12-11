@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Test double: `argocd account bcrypt --password X` → deterministic fake hash.
+[[ "$1 $2" == "account bcrypt" ]] || { echo "mock argocd: unsupported $*" >&2; exit 2; }
+# shellcheck disable=SC2016  # literal bcrypt prefix
+printf '$2a$10$mockmockmockmockmockmo%s\n' "$(printf '%s' "$4" | sha256sum | cut -c1-31)"

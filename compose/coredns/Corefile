@@ -1,0 +1,27 @@
+# CoreDNS for the landing zone — rendered by `lz start` (variables from
+# config/lz.conf). Authoritative for ${LZ_DOMAIN}; everything else is
+# forwarded upstream.
+
+${LZ_DOMAIN}:53 {
+    # Explicit records: compose services + known ingress names.
+    hosts /etc/coredns/lz.hosts {
+        ttl 30
+        reload 10s
+        fallthrough
+    }
+    # Wildcard: any other <name>.${LZ_DOMAIN} is an app behind the ingress,
+    # so new apps resolve in-cluster without touching DNS.
+    template IN A ${LZ_DOMAIN} {
+        match "^(?:[a-z0-9-]+\.)+${LZ_DOMAIN}\.$"
+        answer "{{ .Name }} 30 IN A ${INGRESS_IP}"
+        fallthrough
+    }
+    errors
+    log . "{remote} {type} {name} {rcode}"
+}
+
+.:53 {
+    forward . 1.1.1.1 9.9.9.9
+    cache 300
+    errors
+}

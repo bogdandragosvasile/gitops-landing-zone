@@ -1,0 +1,75 @@
+# k3d cluster — rendered by phase 08 (variables from config/*.conf).
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: ${K3D_CLUSTER_NAME}
+servers: 1
+agents: ${K3D_AGENTS}
+image: docker.io/rancher/k3s:${K3S_IMAGE_TAG}
+network: ${DOCKER_NETWORK}
+kubeAPI:
+  host: "127.0.0.1"
+  hostIP: "127.0.0.1"
+  hostPort: "6443"
+ports:
+  - port: ${LZ_BIND_ADDR}:80:80
+    nodeFilters: [loadbalancer]
+  - port: ${LZ_BIND_ADDR}:443:443
+    nodeFilters: [loadbalancer]
+
+# Files dropped into /var/lib/rancher/k3s/server/manifests/custom/ — k3s
+# re-applies them on every start, so nothing needs re-patching after a
+# restart (this replaces the old "CoreDNS NodeHosts wiped on restart" dance).
+files:
+  - description: Forward ${LZ_DOMAIN} to the landing-zone DNS
+    destination: k3s-manifests-custom/lz-coredns-custom.yaml
+    nodeFilters: ["server:*"]
+    source: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: coredns-custom
+        namespace: kube-system
+      data:
+        lz.server: |
+          ${LZ_DOMAIN}:53 {
+              errors
+              cache 30
+              forward . ${IP_DNS}
+          }
+  - description: Traefik — hostPorts for the k3d loadbalancer + fixed MetalLB IP
+    destination: k3s-manifests-custom/lz-traefik-config.yaml
+    nodeFilters: ["server:*"]
+    source: |
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChartConfig
+      metadata:
+        name: traefik
+        namespace: kube-system
+      spec:
+        valuesContent: |-
+          ports:
+            web:
+              hostPort: 80
+            websecure:
+              hostPort: 443
+          service:
+            annotations:
+              metallb.io/loadBalancerIPs: ${INGRESS_IP}
+          providers:
+            kubernetesIngress:
+              publishedService:
+                enabled: true
+
+options:
+  k3s:
+    extraArgs:
+      # MetalLB provides LoadBalancer services instead of klipper-lb.
+      - arg: --disable=servicelb
+        nodeFilters: ["server:*"]
+      # OpenBao's kubernetes auth reaches the API by container name.
+      - arg: --tls-san=${K3D_SERVER_NODE}
+        nodeFilters: ["server:*"]
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true

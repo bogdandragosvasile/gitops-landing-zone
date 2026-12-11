@@ -1,0 +1,42 @@
+# ArgoCD manages itself: same chart + values the bootstrap Helm install used,
+# plus the ExternalSecrets that deliver its credentials from OpenBao.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://argoproj.github.io/argo-helm
+      chart: argo-cd
+      targetRevision: "${CHART_ARGOCD}"
+      helm:
+        valueFiles:
+          - $values/manifests/argocd/values.yaml
+    - repoURL: http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}/${GITEA_ORG}/${GITEA_REPO}.git
+      targetRevision: main
+      ref: values
+    - repoURL: http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}/${GITEA_ORG}/${GITEA_REPO}.git
+      targetRevision: main
+      path: manifests/argocd/secrets
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m

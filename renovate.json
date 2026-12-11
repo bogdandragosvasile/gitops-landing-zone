@@ -1,0 +1,32 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "labels": ["dependencies"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "config/versions.env — every pinned version of the landing zone",
+      "managerFilePatterns": ["/^config/versions\\.env$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( registryUrl=(?<registryUrl>\\S+))?\\n[A-Z0-9_]+=(?<currentValue>\\S+)"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "FreeIPA tags encode the OS; never jump OS major in place",
+      "matchDepNames": ["quay.io/freeipa/freeipa-server"],
+      "versioning": "regex:^almalinux-(?<major>10)-(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)$"
+    },
+    {
+      "description": "keycloak-config-cli tag must match the Keycloak version",
+      "matchDepNames": ["adorsys/keycloak-config-cli"],
+      "versioning": "loose"
+    },
+    {
+      "description": "Group the platform core so it is tested together",
+      "matchDepNames": ["argo-cd", "argoproj/argo-cd", "external-secrets", "quay.io/openbao/openbao"],
+      "groupName": "platform core"
+    }
+  ]
+}

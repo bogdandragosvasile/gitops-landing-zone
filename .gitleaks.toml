@@ -1,0 +1,21 @@
+# Gitleaks v8 — used by scripts/pre-commit-hook.sh and CI.
+title = "GitOps Landing Zone"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Encrypted or public material"
+paths = [
+  '''(^|/)secrets/.*\.sops\.yaml$''',   # SOPS ciphertext
+  '''(^|/)\.sops\.yaml$''',             # age public keys only
+  '''(^|/)config/age-recipients\.txt$''',
+  '''(^|/)tests/mocks/''',
+]
+regexes = [
+  '''ENC\[AES256_GCM,data:[^\]]+\]''',  # SOPS-encrypted values
+  '''\$\(env:[A-Z_]+\)''',              # keycloak-config-cli placeholders
+  '''\$argocd-oidc:clientSecret''',       # ArgoCD secret reference
+  '''\{\{ *\.[a-z_]+ *\}\}''',        # ESO templates
+]
+stopwords = ["CHANGE_ME", "REPLACE_ME", "example"]

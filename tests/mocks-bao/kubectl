@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Test double: only `kubectl config view --raw --minify -o jsonpath=...certificate-authority-data`.
+[[ "$*" == *certificate-authority-data* ]] || { echo "mock kubectl: unsupported $*" >&2; exit 2; }
+base64 -w0 < "$MOCK_K8S_CA"

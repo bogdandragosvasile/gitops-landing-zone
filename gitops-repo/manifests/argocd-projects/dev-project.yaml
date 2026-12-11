@@ -1,0 +1,38 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: dev
+  namespace: argocd
+spec:
+  description: Workloads on top of the landing zone
+  sourceRepos:
+    - http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}/${GITEA_ORG}/*
+  destinations:
+    - namespace: '*'
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - {group: '', kind: '*'}
+    - {group: apps, kind: '*'}
+    - {group: batch, kind: '*'}
+    - {group: autoscaling, kind: '*'}
+    - {group: policy, kind: PodDisruptionBudget}
+    - {group: networking.k8s.io, kind: '*'}
+    - {group: rbac.authorization.k8s.io, kind: Role}
+    - {group: rbac.authorization.k8s.io, kind: RoleBinding}
+    - {group: external-secrets.io, kind: ExternalSecret}
+    - {group: cert-manager.io, kind: Certificate}
+    - {group: monitoring.coreos.com, kind: ServiceMonitor}
+    - {group: monitoring.coreos.com, kind: PodMonitor}
+    - {group: monitoring.coreos.com, kind: PrometheusRule}
+  roles:
+    - name: developers
+      description: ${LZ_DEV_GROUP} may sync and inspect dev applications
+      groups:
+        - ${LZ_DEV_GROUP}
+      policies:
+        - p, proj:dev:developers, applications, get, dev/*, allow
+        - p, proj:dev:developers, applications, sync, dev/*, allow
+        - p, proj:dev:developers, logs, get, dev/*, allow

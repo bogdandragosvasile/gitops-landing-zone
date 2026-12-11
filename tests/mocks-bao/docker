@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Test double for `docker exec [-i] [-e K[=V]]... openbao bao ARGS...`:
+# runs a real local `bao` binary against the test server (tests only).
+set -euo pipefail
+[[ "${1:-}" == exec ]] || { echo "mock docker: only 'exec' is supported ($*)" >&2; exit 2; }
+shift
+envs=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -i|-t|-it) shift ;;
+    -e) # -e K=V or -e K (inherit)
+        if [[ "$2" == *=* ]]; then envs+=("$2"); fi; shift 2 ;;
+    --user) shift 2 ;;
+    *) break ;;
+  esac
+done
+container="$1"; shift
+[[ "$container" == openbao ]] || { echo "mock docker: unsupported container $container" >&2; exit 2; }
+[[ "$1" == bao ]] || { echo "mock docker: only 'bao' runs in openbao" >&2; exit 2; }
+shift
+# Point the CLI at the local test server instead of the in-container paths.
+filtered=()
+for e in "${envs[@]+"${envs[@]}"}"; do
+  case "$e" in BAO_ADDR=*|BAO_CACERT=*) ;; *) filtered+=("$e") ;; esac
+done
+exec env "${filtered[@]+"${filtered[@]}"}" BAO_ADDR="$MOCK_BAO_ADDR" BAO_CACERT="$MOCK_BAO_CACERT" "$MOCK_BAO_BIN" "$@"

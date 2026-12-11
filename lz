@@ -1,0 +1,222 @@
+#!/usr/bin/env bash
+# ============================================================================
+# lz — GitOps Landing Zone control script (Linux + systemd).
+#
+#   ./lz bootstrap            first-time install (idempotent, resumable)
+#   ./lz start | stop         what the systemd unit runs on boot / shutdown
+#   ./lz help                 everything else
+# ============================================================================
+set -euo pipefail
+
+LZ_ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+# shellcheck source=scripts/lib/runtime.sh
+source "$LZ_ROOT/scripts/lib/runtime.sh"
+
+PHASE_DIR="$LZ_ROOT/scripts/phases"
+
+usage() {
+  cat <<EOF
+Usage: ./lz <command> [args]
+
+Lifecycle
+  bootstrap [--from NN] [--only NN]   Install everything (runs every phase; idempotent)
+  phases                              List bootstrap phases
+  start                               Decrypt runtime secrets, start compose + k3d
+  stop                                Stop k3d + compose, wipe tmpfs secrets
+  restart                             stop + start
+  status                              Credential, containers, OpenBao, ArgoCD apps
+  doctor                              Host preflight checks (no changes)
+
+Secrets  (systemd-creds → age → SOPS → OpenBao → External Secrets)
+  init                                One-time: master key into systemd-creds + generate secrets
+  secrets view [yq-path]              Show decrypted platform secrets (e.g. .grafana)
+  secrets edit                        Edit secrets/platform.sops.yaml in \$EDITOR
+  secrets sync                        Push SOPS values into OpenBao (ESO picks them up)
+  secrets recipients                  Re-encrypt secrets for config/age-recipients.txt
+  secrets export-key                  Print the age identity for an OFFLINE backup
+  bao [args...]                       OpenBao CLI with the root token (break-glass)
+  sops [args...]                      sops with the master key loaded
+
+Host
+  hosts                               Write the /etc/hosts block (sudo)
+  service install|uninstall|status    systemd unit that runs 'lz start' on boot
+
+Data
+  backup                              age-encrypted backup → backups/
+  restore <file>                      Restore a backup
+  teardown [--purge]                  Delete cluster + containers (--purge: volumes too)
+EOF
+}
+
+list_phases() {
+  local f
+  for f in "$PHASE_DIR"/[0-9][0-9]-*.sh; do
+    printf '  %s  %s\n' "$(basename "$f" .sh | cut -d- -f1)" "$(sed -n 's/^# PHASE: //p' "$f")"
+  done
+}
+
+cmd_bootstrap() {
+  local from="" only="" f n
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --from) from="$2"; shift 2 ;;
+      --only) only="$2"; shift 2 ;;
+      *) die "Unknown option: $1" ;;
+    esac
+  done
+  for f in "$PHASE_DIR"/[0-9][0-9]-*.sh; do
+    n="$(basename "$f" | cut -c1-2)"
+    [[ -n "$only" && "$n" != "$only" ]] && continue
+    [[ -n "$from" && "$n" < "$from" ]] && continue
+    log_step "Phase $n — $(sed -n 's/^# PHASE: //p' "$f")"
+    bash "$f"
+  done
+  if [[ -z "$only" ]]; then
+    bash "$LZ_ROOT/scripts/summary.sh"
+  fi
+}
+
+cmd_secrets() {
+  local sub="${1:-}"; shift || true
+  case "$sub" in
+    view)
+      lz_sops decrypt "$LZ_SECRETS_FILE" | yq "${1:-.}" ;;
+    edit)
+      lz_load_identity
+      SOPS_AGE_KEY="$_LZ_AGE_IDENTITY" sops edit "$LZ_SECRETS_FILE"
+      log_info "Run './lz secrets sync' to push changes into OpenBao." ;;
+    sync)
+      bash "$PHASE_DIR/04-openbao.sh" --seed-only ;;
+    recipients)
+      local f
+      lz_write_sops_config
+      for f in "$LZ_ROOT"/secrets/*.sops.yaml; do
+        lz_sops updatekeys --yes "$f"
+      done
+      log_ok "Re-encrypted for: $(lz_recipients)" ;;
+    export-key)
+      cat >&2 <<'EOF'
+!! This prints the MASTER KEY. Anyone holding it can decrypt every secret in
+!! git. Write it down / print it for an offline safe, then clear your screen
+!! and scrollback. Never paste it into a chat, ticket or file.
+EOF
+      read -r -p "Type 'I understand' to continue: " ack
+      [[ "$ack" == "I understand" ]] || die "Aborted."
+      lz_age_identity ;;
+    *) usage; exit 1 ;;
+  esac
+}
+
+cmd_hosts() {
+  local marker="# ${LZ_NAME}" tmp h
+  tmp="$(mktemp)"
+  {
+    echo "$marker begin — managed by ./lz hosts"
+    printf '%s %s\n' "$LZ_BIND_ADDR" "$(fqdn gitea)"
+    printf '%s %s %s\n' "$LZ_BIND_ADDR" "$(fqdn bao)" "$(fqdn openbao)"
+    # FreeIPA's web UI and LDAPS are not published on the host; Linux routes
+    # straight onto the docker bridge.
+    printf '%s %s\n' "$IP_FREEIPA" "$(fqdn ipa)"
+    for h in $INGRESS_HOSTS; do printf '%s %s\n' "$LZ_BIND_ADDR" "$(fqdn "$h")"; done
+    echo "$marker end"
+  } > "$tmp"
+  local current
+  current="$(sed "/^$marker begin/,/^$marker end/d" /etc/hosts)"
+  if diff -q <(printf '%s\n%s\n' "$current" "$(cat "$tmp")") /etc/hosts >/dev/null 2>&1; then
+    log_ok "/etc/hosts already up to date"
+  else
+    log_info "Updating /etc/hosts (sudo)"
+    printf '%s\n%s\n' "$current" "$(cat "$tmp")" | sudo tee /etc/hosts.lz-new >/dev/null
+    sudo cp /etc/hosts "/etc/hosts.lz-backup"
+    sudo mv /etc/hosts.lz-new /etc/hosts
+    log_ok "/etc/hosts updated (backup: /etc/hosts.lz-backup)"
+  fi
+  rm -f "$tmp"
+}
+
+cmd_service() {
+  local sub="${1:-status}" scope unit="${LZ_NAME}"
+  scope="$(lz_cred_scope)"
+  case "$sub" in
+    install)
+      lz_cred_exists || die "No credential yet — run ./lz init first."
+      local tpl="$LZ_ROOT/systemd/gitops-lz.${scope}.service.in" out
+      out="$(sed -e "s|@LZ_ROOT@|$LZ_ROOT|g" -e "s|@LZ_USER@|$(id -un)|g" \
+                 -e "s|@LZ_HOME@|$HOME|g" -e "s|@LZ_NAME@|$LZ_NAME|g" \
+                 -e "s|@LZ_UNIT@|$unit|g" -e "s|@LZ_CRED_NAME@|$LZ_CRED_NAME|g" "$tpl")"
+      if [[ "$scope" == "user" ]]; then
+        install -d "$HOME/.config/systemd/user"
+        printf '%s\n' "$out" > "$HOME/.config/systemd/user/$unit.service"
+        systemctl --user daemon-reload
+        systemctl --user enable "$unit.service"
+        if [[ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" != yes ]]; then
+          log_info "Enabling linger so the unit starts at boot (sudo)"
+          sudo loginctl enable-linger "$(id -un)"
+        fi
+        log_ok "Installed user unit $unit.service (systemctl --user status $unit)"
+      else
+        printf '%s\n' "$out" | sudo tee "/etc/systemd/system/$unit.service" >/dev/null
+        sudo systemctl daemon-reload
+        sudo systemctl enable "$unit.service"
+        log_ok "Installed system unit $unit.service (systemctl status $unit)"
+      fi ;;
+    uninstall)
+      if [[ "$scope" == "user" ]]; then
+        systemctl --user disable "$unit.service" 2>/dev/null || true
+        rm -f "$HOME/.config/systemd/user/$unit.service"; systemctl --user daemon-reload
+      else
+        sudo systemctl disable "$unit.service" 2>/dev/null || true
+        sudo rm -f "/etc/systemd/system/$unit.service"; sudo systemctl daemon-reload
+      fi
+      log_ok "Unit removed (the credential is kept)." ;;
+    status)
+      if [[ "$scope" == "user" ]]; then systemctl --user status "$unit.service" --no-pager || true
+      else systemctl status "$unit.service" --no-pager || true; fi ;;
+    *) die "service install|uninstall|status" ;;
+  esac
+}
+
+cmd_teardown() {
+  local purge=0
+  [[ "${1:-}" == "--purge" ]] && purge=1
+  if k3d_cluster_exists; then k3d cluster delete "$K3D_CLUSTER_NAME"; fi
+  if (( purge )); then
+    log_warn "Purging ALL compose volumes (OpenBao data, FreeIPA, Gitea)."
+    read -r -p "Type the cluster name ($K3D_CLUSTER_NAME) to confirm: " ack
+    [[ "$ack" == "$K3D_CLUSTER_NAME" ]] || die "Aborted."
+    compose down -v --remove-orphans || true
+    rm -f "$LZ_BAO_INIT_FILE"
+    log_warn "Removed ${LZ_BAO_INIT_FILE#"$LZ_ROOT"/}: the next bootstrap re-initialises OpenBao."
+  else
+    compose down --remove-orphans || true
+  fi
+  docker network rm "$DOCKER_NETWORK" >/dev/null 2>&1 || true
+  wipe_runtime_secrets
+  log_ok "Teardown complete. The master key (systemd-creds) and secrets/*.sops.yaml are kept."
+}
+
+main() {
+  local cmd="${1:-help}"; shift || true
+  case "$cmd" in
+    bootstrap)  cmd_bootstrap "$@" ;;
+    phases)     list_phases ;;
+    init)       bash "$PHASE_DIR/01-init.sh" "$@" ;;
+    start)      lz_start ;;
+    stop)       lz_stop ;;
+    restart)    lz_stop; lz_start ;;
+    status)     lz_status ;;
+    doctor)     bash "$LZ_ROOT/scripts/doctor.sh" ;;
+    secrets)    cmd_secrets "$@" ;;
+    bao)        bao "$@" ;;
+    sops)       lz_load_identity; SOPS_AGE_KEY="$_LZ_AGE_IDENTITY" sops "$@" ;;
+    hosts)      cmd_hosts ;;
+    service)    cmd_service "$@" ;;
+    backup)     bash "$LZ_ROOT/scripts/backup.sh" "$@" ;;
+    restore)    bash "$LZ_ROOT/scripts/restore.sh" "$@" ;;
+    teardown)   cmd_teardown "$@" ;;
+    help|-h|--help) usage ;;
+    *) usage; exit 1 ;;
+  esac
+}
+
+main "$@"

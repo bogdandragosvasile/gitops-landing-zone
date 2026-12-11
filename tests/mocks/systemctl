@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Test double for systemctl (tests only): just enough for version detection.
+case "${1:-}" in
+  --version) echo "systemd ${MOCK_SYSTEMD_VERSION:-257} (${MOCK_SYSTEMD_VERSION:-257}.1-1)" ;;
+  *) echo "mock systemctl: $*" >&2 ;;
+esac

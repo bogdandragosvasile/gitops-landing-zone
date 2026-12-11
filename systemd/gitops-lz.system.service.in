@@ -1,0 +1,39 @@
+# Rendered by `./lz service install` when the credential is SYSTEM-scoped
+# (systemd < 256). Installed to /etc/systemd/system/@LZ_UNIT@.service
+[Unit]
+Description=GitOps Landing Zone (@LZ_ROOT@)
+Documentation=file://@LZ_ROOT@/docs/OPERATIONS.md
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=@LZ_USER@
+SupplementaryGroups=docker
+# The master key: an age identity, encrypted with this host's credential key
+# (and TPM2 when present). systemd decrypts it into a private ramfs that only
+# this unit can read; `lz` picks it up from $CREDENTIALS_DIRECTORY.
+LoadCredentialEncrypted=@LZ_CRED_NAME@:/etc/credstore.encrypted/@LZ_CRED_NAME@
+# tmpfs for the secret files bind-mounted into containers (wiped on stop).
+RuntimeDirectory=@LZ_NAME@
+RuntimeDirectoryMode=0700
+Environment=HOME=@LZ_HOME@
+Environment=XDG_STATE_HOME=@LZ_HOME@/.local/state
+WorkingDirectory=@LZ_ROOT@
+ExecStart=@LZ_ROOT@/lz start
+ExecStop=@LZ_ROOT@/lz stop
+TimeoutStartSec=20min
+TimeoutStopSec=5min
+# Hardening that does not get in the way of docker/k3d client calls.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

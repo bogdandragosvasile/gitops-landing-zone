@@ -1,0 +1,31 @@
+# ClusterIssuer backed by the landing-zone CA (key from OpenBao). Annotate an
+# Ingress with cert-manager.io/cluster-issuer: lz-ca to get a certificate.
+# Trust the CA on your host: see the bootstrap summary.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: lz-ca-keypair
+  namespace: cert-manager
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao
+  target:
+    name: lz-ca-keypair
+    template:
+      type: kubernetes.io/tls
+      data:
+        tls.crt: "{{ .ca_crt }}"
+        tls.key: "{{ .ca_key }}"
+  dataFrom:
+    - extract:
+        key: ${OPENBAO_KV_PREFIX}/pki
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: lz-ca
+spec:
+  ca:
+    secretName: lz-ca-keypair

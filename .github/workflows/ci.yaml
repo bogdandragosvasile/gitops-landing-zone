@@ -1,0 +1,39 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Tools (pinned from config/versions.env)
+        run: |
+          set -euo pipefail
+          source config/versions.env
+          mkdir -p "$HOME/.local/bin"; echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" | tar xz -C /tmp && mv /tmp/linux-amd64/helm ~/.local/bin/
+          curl -fsSL -o ~/.local/bin/yq "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64" && chmod +x ~/.local/bin/yq
+          curl -fsSL -o ~/.local/bin/sops "https://github.com/getsops/sops/releases/download/${SOPS_VERSION}/sops-${SOPS_VERSION}.linux.amd64" && chmod +x ~/.local/bin/sops
+          curl -fsSL "https://github.com/FiloSottile/age/releases/download/${AGE_VERSION}/age-${AGE_VERSION}-linux-amd64.tar.gz" | tar xz -C /tmp && mv /tmp/age/age /tmp/age/age-keygen ~/.local/bin/
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz -C ~/.local/bin kubeconform
+          curl -fsSL https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz | tar xJ -C /tmp && mv /tmp/shellcheck-v0.12.0/shellcheck ~/.local/bin/
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar xz -C ~/.local/bin gitleaks
+      - name: shellcheck
+        run: shellcheck -x lz bootstrap.sh teardown.sh tests/mocks/* tests/mocks-bao/* scripts/age-identity scripts/*.sh scripts/lib/*.sh scripts/phases/*.sh tests/*.sh app-repos/*/build.sh app-repos/*/scripts/*.sh
+      - name: gitleaks (full history of this branch)
+        run: gitleaks git --no-banner --redact -c .gitleaks.toml --log-opts="origin/main..HEAD" || gitleaks dir --no-banner --redact -c .gitleaks.toml .
+      - name: secrets flow (systemd-creds mocked)
+        run: tests/secrets-flow.sh
+      - name: OpenBao integration (real bao server; init, seed, auto-unseal, k8s auth)
+        run: tests/openbao-integration.sh
+      - name: manifests (helm template + kubeconform, strict CRD schemas)
+        run: tests/validate-manifests.sh

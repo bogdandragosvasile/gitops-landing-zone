@@ -1,0 +1,29 @@
+# Runs on the local Gitea Actions runner (node:24-bookworm) for every push.
+name: validate
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: YAML parses
+        run: |
+          npm i --no-save --silent yaml@2
+          cat > /tmp/check.mjs <<'EOF'
+          import fs from "node:fs"; import path from "node:path"; import YAML from "yaml";
+          const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e =>
+            e.name === "node_modules" || e.name.startsWith(".") ? [] :
+            e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+          let bad = 0; const files = walk(".").filter(f => /\.ya?ml$/.test(f));
+          for (const f of files) for (const doc of YAML.parseAllDocuments(fs.readFileSync(f, "utf8")))
+            if (doc.errors.length) { console.log("INVALID", f, doc.errors[0].message); bad++; }
+          console.log(`${files.length} files, ${bad} invalid`); process.exit(bad ? 1 : 0);
+          EOF
+          node /tmp/check.mjs
+      - name: No plaintext Secret manifests (use ExternalSecret → OpenBao)
+        run: |
+          if grep -rlE '^kind: Secret$' --include='*.yaml' . ; then exit 1; fi

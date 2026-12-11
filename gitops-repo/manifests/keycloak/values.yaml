@@ -1,0 +1,68 @@
+## Keycloak (codecentric/keycloakx). No secrets: admin + DB credentials and
+## the FreeIPA CA come from OpenBao via ESO (manifests/keycloak/secrets).
+image:
+  tag: "${KEYCLOAK_VERSION}"
+
+command:
+  - /opt/keycloak/bin/kc.sh
+  - start
+  - --http-enabled=true
+  - --hostname=http://keycloak.${LZ_DOMAIN}
+  # FreeIPA's CA, so the LDAPS user federation verifies ipa.${LZ_DOMAIN}.
+  - --truststore-paths=/opt/keycloak/conf/truststores/freeipa-ca.crt
+
+http:
+  relativePath: "/"
+
+proxy:
+  enabled: true
+  mode: xforwarded
+
+database:
+  vendor: postgres
+  hostname: keycloak-postgres
+  port: 5432
+  database: keycloak
+  username: keycloak
+  existingSecret: keycloak-db
+  existingSecretKey: password
+
+dbchecker:
+  enabled: true
+
+extraEnv: |
+  - name: KC_BOOTSTRAP_ADMIN_USERNAME
+    valueFrom:
+      secretKeyRef: {name: keycloak-admin, key: username}
+  - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+    valueFrom:
+      secretKeyRef: {name: keycloak-admin, key: password}
+
+extraVolumes: |
+  - name: freeipa-ca
+    secret:
+      secretName: freeipa-ca
+      items:
+        - key: ca.crt
+          path: freeipa-ca.crt
+
+extraVolumeMounts: |
+  - name: freeipa-ca
+    mountPath: /opt/keycloak/conf/truststores
+    readOnly: true
+
+ingress:
+  enabled: true
+  ingressClassName: traefik
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+  rules:
+    - host: keycloak.${LZ_DOMAIN}
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  requests: {cpu: 250m, memory: 768Mi}
+  limits: {memory: 1536Mi}

@@ -1,0 +1,27 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: landing-zone-secrets
+  namespace: monitoring
+spec:
+  groups:
+    - name: secrets
+      rules:
+        - alert: ExternalSecretNotSynced
+          expr: externalsecret_status_condition{condition="Ready", status="False"} == 1
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: "ExternalSecret {{ $labels.namespace }}/{{ $labels.name }} is not syncing from OpenBao"
+        - alert: OpenBaoSealed
+          expr: vault_core_unsealed == 0
+          for: 2m
+          labels: {severity: critical}
+          annotations:
+            summary: "OpenBao is sealed — check the static seal key in tmpfs (./lz status)"
+        - alert: OpenBaoDown
+          expr: up{job="openbao"} == 0
+          for: 5m
+          labels: {severity: critical}
+          annotations:
+            summary: "Prometheus cannot scrape OpenBao"

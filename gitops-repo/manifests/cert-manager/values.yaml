@@ -1,0 +1,10 @@
+crds:
+  enabled: true
+replicaCount: 1
+resources:
+  requests: {cpu: 20m, memory: 64Mi}
+  limits: {memory: 256Mi}
+webhook:
+  replicaCount: 1
+cainjector:
+  replicaCount: 1

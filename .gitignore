@@ -1,0 +1,46 @@
+# ============================================================
+# Secrets never live in plaintext anywhere in this tree:
+#   * the master key is in systemd-creds (not a file here)
+#   * secrets/*.sops.yaml are encrypted (safe to commit)
+# The patterns below are belt-and-braces.
+# ============================================================
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+*.age-identity
+keys.txt
+config/lz.local.conf
+
+# Decrypted SOPS output, if someone ever writes one by hand
+*.dec.yaml
+*.decrypted.*
+secrets/*.yaml
+!secrets/*.sops.yaml
+
+# Backups are age-encrypted, but large — keep them out of git
+backups/
+
+# Runtime state
+.claude/team-state.json
+.claude/audit.log
+.claude/plans/
+.claude/todos/
+.claude/projects/
+
+# OS / editor
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/
+
+# Build / tooling
+node_modules/
+__pycache__/
+*.pyc
+kubeconfig
+*.kubeconfig
+charts/*.tgz
