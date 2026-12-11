@@ -42,6 +42,7 @@ server:
     tls: true                        # secret argocd-server-tls, issued by cert-manager
     annotations:
       cert-manager.io/cluster-issuer: lz-ca
+      traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
       traefik.ingress.kubernetes.io/router.middlewares: kube-system-lz-https-redirect@kubernetescrd
 
 dex:

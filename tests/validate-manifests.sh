@@ -138,6 +138,14 @@ for app in "$WORK"/gitops/apps/*.yaml; do
     select((.spec.tls | length) == 0 or .metadata.annotations."cert-manager.io/cluster-issuer" != "lz-ca") |
     .metadata.namespace + "/" + .metadata.name' "$out" 2>/dev/null | sort -u | tr '\n' ' ')"
   [[ -z "${notls// /}" ]] || err "$name: Ingress without TLS from lz-ca: $notls"
+  # TLS Ingresses must name their entrypoints explicitly: with no annotation
+  # Traefik also binds the internal metrics port, and a stale "web" left by an
+  # earlier install would keep the router off HTTPS.
+  noep="$(yq -N '
+    select(.kind == "Ingress" and (.spec.tls | length) > 0) |
+    select((.metadata.annotations."traefik.ingress.kubernetes.io/router.entrypoints" // "") != "web,websecure") |
+    .metadata.namespace + "/" + .metadata.name' "$out" 2>/dev/null | sort -u | tr '\n' ' ')"
+  [[ -z "${noep// /}" ]] || err "$name: TLS Ingress without entrypoints web,websecure: $noep"
 done
 
 # --- MetalLB address plan ---------------------------------------------------------

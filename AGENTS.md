@@ -288,6 +288,12 @@ and every ExternalSecret. **Identity** owns FreeIPA and Keycloak.
   `fallthrough`. Keep every record of the zone as `template` blocks.
 - keycloak-config-cli owns LDAP `subComponents` completely: any mapper not
   declared in `realm.yaml` (including Keycloak's defaults) is deleted.
+- Argo CD **excludes `Endpoints`/`EndpointSlice`** by default: it silently skips
+  them in an app's directory. Apply those with kubectl from a phase (see the
+  gitea-proxy EndpointSlice in phase 11).
+- Fields set by phase 09's bootstrap Helm install (e.g. an Ingress annotation)
+  are not removed when you delete them from the values later. Change them to a
+  new value instead of deleting them.
 - An Argo CD sync operation is pinned to the revision it started with. If it keeps
   retrying a manifest you've since fixed, remove `.operation` from the Application
   and let automated sync start a new one.
