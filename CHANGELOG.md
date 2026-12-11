@@ -42,6 +42,7 @@ unattended after a reboot (unit active ~35 s after boot, OpenBao auto-unsealed).
   Docker restarted them in random order at boot, so they swapped IPs and kubelet
   certificates stopped matching until k3s re-registered.
 - Phase 12 recreates pods stuck in `ErrImageNeverPull` once their image is imported.
+- The encrypted master-key credential file is created with mode `0600` (it was `0644`).
 
 ### Added
 - Tests: duplicate `mountPath` detection and an address-plan check in `validate-manifests.sh`;
