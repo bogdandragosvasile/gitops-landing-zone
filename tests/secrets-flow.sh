@@ -104,6 +104,7 @@ bash -c 'source scripts/lib/runtime.sh; render_dns_config; render_openbao_config
 STATE="$XDG_STATE_HOME/gitops-lz"
 check "Corefile rendered"                 grep -q 'lz.internal:53' "$STATE/coredns/Corefile"
 check "dns records: gitea + bao explicit"  bash -c "grep -A1 -F 'gitea\\.lz\\.internal' '$STATE/coredns/lz.records' | grep -qF '172.20.0.10' && grep -A1 -F '\"^bao\\.lz' '$STATE/coredns/lz.records' | grep -qF '172.20.0.11'"
+check "dns: every explicit block falls through" bash -c "[[ \$(grep -c '^template' '$STATE/coredns/lz.records') -eq \$(grep -c 'fallthrough' '$STATE/coredns/lz.records') ]]"
 check "dns: records imported before wildcard" bash -c "awk '/import \\/etc\\/coredns\\/lz.records/{i=NR} /IN A 172.20.0.200/{w=NR} END{exit !(i && w && i<w)}' '$STATE/coredns/Corefile'"
 check "openbao.hcl has seal key id"       grep -q "current_key_id = \"gitops-lz-" "$STATE/openbao/config/openbao.hcl"
 seal="$(./lz secrets view .openbao.seal_key)"
