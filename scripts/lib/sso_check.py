@@ -24,7 +24,9 @@ APPS = {
     "grafana": ("/login/generic_oauth", "/api/user/orgs",
                 lambda b, u: (bool(json.loads(b)), "org roles: " + ",".join(o["role"] for o in json.loads(b)))),
     "argocd": ("/auth/login?return_url={base}%2F", "/api/v1/session/userinfo",  # must be absolute
-               lambda b, u: (json.loads(b).get("loggedIn") is True and json.loads(b).get("username") == u,
+               # Argo CD's "username" is the token sub (a Keycloak UUID), so check
+               # the session and the FreeIPA group that grants role:admin instead.
+               lambda b, u: (json.loads(b).get("loggedIn") is True and "lz-admins" in (json.loads(b).get("groups") or []),
                              "groups: " + ",".join(json.loads(b).get("groups") or []))),
     "gitea": ("/user/oauth2/keycloak", "/",
               lambda b, u: (f'href="/{u}"' in b, "site admin" if "/-/admin" in b else "user")),
