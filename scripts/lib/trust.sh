@@ -70,7 +70,7 @@ _trust_os() {  # _trust_os install|remove
   if (( changed )); then
     _trust_sudo "$cmd" >/dev/null 2>&1 || log_warn "$cmd failed"
   fi
-  log_ok "OS trust store: ${1}ed ($dir)"
+  log_ok "OS trust store: ${1%e}ed ($dir)"
 }
 
 # --- Firefox (enterprise policy) -------------------------------------------------
@@ -114,7 +114,7 @@ with open(tmp, "w") as out:
 os.chmod(tmp, 0o644)
 os.replace(tmp, f)
 PY
-    log_ok "Firefox ($d): ${1}ed via $pdir/policies.json (restart Firefox)"
+    log_ok "Firefox ($d): ${1%e}ed via $pdir/policies.json (restart Firefox)"
   done
 }
 
@@ -139,7 +139,7 @@ _trust_nss() {  # _trust_nss install|remove
       certutil -d "$db" -A -t "C,," -n "$n" -i "$LZ_TRUST_DIR/$n.crt"
     fi
   done
-  log_ok "Chrome/Chromium NSS: ${1}ed (~/.pki/nssdb${browser:+, $browser})"
+  log_ok "Chrome/Chromium NSS: ${1%e}ed (~/.pki/nssdb${browser:+, $browser})"
 }
 
 # lz_trust install|remove — idempotent.

@@ -84,3 +84,9 @@ for d in "$WORK"/apps/*/; do
   ensure_webhook "$name"
 done
 unset ADMIN_PW
+
+# Don't wait for webhooks or the 3-minute poll: ask Argo CD to re-read Git now.
+if kubectl -n argocd get applications >/dev/null 2>&1; then
+  kubectl -n argocd annotate applications --all argocd.argoproj.io/refresh=normal --overwrite >/dev/null \
+    && log_ok "Argo CD refresh requested for all applications"
+fi
