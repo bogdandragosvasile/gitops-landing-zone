@@ -20,3 +20,11 @@ for d in "$LZ_ROOT"/app-repos/*/; do
   log_info "app-repos/$(basename "$d")/build.sh"
   ( cd "$d" && ./build.sh )
 done
+
+# Pods created before their image was imported sit in ErrImageNeverPull
+# back-off for minutes; recreate them now that the images exist.
+kubectl get pods -A -o json 2>/dev/null \
+  | yq -p json -r '.items[] | select([.status.containerStatuses[]?.state.waiting.reason] | any_c(. == "ErrImageNeverPull")) | .metadata.namespace + " " + .metadata.name' \
+  | while read -r ns pod; do
+      kubectl -n "$ns" delete pod "$pod" --wait=false >/dev/null && log_ok "restarted $ns/$pod (image now imported)"
+    done

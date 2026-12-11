@@ -53,7 +53,43 @@ data:
             batchSizeForSync: ["1000"]
             cachePolicy: ["DEFAULT"]
           subComponents:
+            # keycloak-config-cli manages subComponents declaratively and
+            # removes every mapper not listed here — including Keycloak's
+            # default attribute mappers. Without the username mapper Keycloak
+            # never requests uid and every import fails with "null username".
             org.keycloak.storage.ldap.mappers.LDAPStorageMapper:
+              - name: username
+                providerId: user-attribute-ldap-mapper
+                config:
+                  ldap.attribute: ["uid"]
+                  user.model.attribute: ["username"]
+                  read.only: ["true"]
+                  always.read.value.from.ldap: ["false"]
+                  is.mandatory.in.ldap: ["true"]
+              - name: first name
+                providerId: user-attribute-ldap-mapper
+                config:
+                  ldap.attribute: ["givenName"]
+                  user.model.attribute: ["firstName"]
+                  read.only: ["true"]
+                  always.read.value.from.ldap: ["true"]
+                  is.mandatory.in.ldap: ["true"]
+              - name: last name
+                providerId: user-attribute-ldap-mapper
+                config:
+                  ldap.attribute: ["sn"]
+                  user.model.attribute: ["lastName"]
+                  read.only: ["true"]
+                  always.read.value.from.ldap: ["true"]
+                  is.mandatory.in.ldap: ["true"]
+              - name: email
+                providerId: user-attribute-ldap-mapper
+                config:
+                  ldap.attribute: ["mail"]
+                  user.model.attribute: ["email"]
+                  read.only: ["true"]
+                  always.read.value.from.ldap: ["false"]
+                  is.mandatory.in.ldap: ["false"]
               - name: freeipa-groups
                 providerId: group-ldap-mapper
                 config:
