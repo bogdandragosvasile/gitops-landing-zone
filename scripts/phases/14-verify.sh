@@ -65,6 +65,16 @@ redirects_to_https() {
 }
 t "http:// redirects to https://" redirects_to_https
 
+# Real SSO logins (browser flow, host trust store): proves the apps reach
+# Keycloak over HTTPS on the back channel too, not just the browser.
+for app in grafana argocd gitea; do
+  if out="$(secret_get .users.lzadmin_password | python3 "$LZ_ROOT/scripts/lib/sso_check.py" "$app" "$LZ_DOMAIN" lzadmin 2>&1)"; then
+    log_ok "SSO login: $out"; pass=$((pass+1))
+  else
+    log_error "SSO login: $out"; fail=$((fail+1))
+  fi
+done
+
 t "Gitea OIDC source present" bash -c "docker exec --user git gitea gitea admin auth list | grep -q keycloak"
 t "OpenBao OIDC auth enabled" bao_auth_enabled oidc
 
