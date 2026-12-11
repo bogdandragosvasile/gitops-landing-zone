@@ -18,6 +18,9 @@ LZ_TRUST_DIR="$LZ_STATE_DIR/trust"
 LZ_TRUST_NAMES=(gitops-lz-ca gitops-lz-freeipa-ca)
 
 _trust_sudo() { if [[ $EUID -eq 0 ]]; then "$@"; else sudo "$@"; fi; }
+# The trust-store tools live in /usr/sbin, which isn't on a normal user's PATH
+# (they run under sudo, whose secure_path has it).
+_trust_have() { PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin" command -v "$1" >/dev/null; }
 
 # Collect the CA files into $LZ_TRUST_DIR. The FreeIPA CA is only available
 # once FreeIPA is installed; it is skipped (with a note) before that.
@@ -36,13 +39,13 @@ _trust_collect() {
 # --- OS trust store --------------------------------------------------------------
 # Prints "<anchor-dir> <update-command>" for this distro, or nothing.
 _trust_os_layout() {
-  if command -v update-ca-certificates >/dev/null && [[ -d /usr/local/share/ca-certificates ]]; then
+  if _trust_have update-ca-certificates && [[ -d /usr/local/share/ca-certificates ]]; then
     echo "/usr/local/share/ca-certificates update-ca-certificates"      # Debian, Ubuntu, Alpine
-  elif command -v update-ca-trust >/dev/null && [[ -d /etc/pki/ca-trust/source/anchors ]]; then
+  elif _trust_have update-ca-trust && [[ -d /etc/pki/ca-trust/source/anchors ]]; then
     echo "/etc/pki/ca-trust/source/anchors update-ca-trust"            # Fedora, RHEL, Alma
-  elif command -v update-ca-trust >/dev/null && [[ -d /etc/ca-certificates/trust-source/anchors ]]; then
+  elif _trust_have update-ca-trust && [[ -d /etc/ca-certificates/trust-source/anchors ]]; then
     echo "/etc/ca-certificates/trust-source/anchors update-ca-trust"   # Arch
-  elif command -v update-ca-certificates >/dev/null && [[ -d /etc/pki/trust/anchors ]]; then
+  elif _trust_have update-ca-certificates && [[ -d /etc/pki/trust/anchors ]]; then
     echo "/etc/pki/trust/anchors update-ca-certificates"               # openSUSE
   fi
 }
