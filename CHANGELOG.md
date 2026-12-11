@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `./lz hosts` keeps its block on cloud-init managed hosts (Multipass and other cloud
+  images with `manage_etc_hosts`): it also updates `/etc/cloud/templates/hosts.<distro>.tmpl`.
+  Without that, `*.lz.internal` stopped resolving on the host after the first reboot.
+
 ---
 
 ## [2.0.1] — 2026-12-11
