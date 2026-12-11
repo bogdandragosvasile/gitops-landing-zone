@@ -2,7 +2,7 @@
 # (systemd < 256). Installed to /etc/systemd/system/@LZ_UNIT@.service
 [Unit]
 Description=GitOps Landing Zone (@LZ_ROOT@)
-Documentation=file://@LZ_ROOT@/docs/OPERATIONS.md
+Documentation=file://@LZ_ROOT@/docs/MANUAL.md file://@LZ_ROOT@/docs/SECURITY.md
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target

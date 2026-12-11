@@ -45,8 +45,9 @@ sequenceDiagram
     participant E as External Secrets
 
     SD->>SD: wait for docker.service
-    SD->>LZ: start gitops-lz.service<br/>LoadCredentialEncrypted=gitops-lz-age
-    Note over SD,LZ: age identity decrypted by systemd<br/>into $CREDENTIALS_DIRECTORY (ramfs)
+    SD->>LZ: start gitops-lz.service (user unit, linger)
+    LZ->>SD: systemd-creds --user decrypt gitops-lz-age<br/>(io.systemd.Credentials)
+    Note over SD,LZ: age identity in lz process memory only<br/>(system scope: LoadCredentialEncrypted= → $CREDENTIALS_DIRECTORY)
     LZ->>LZ: sops decrypt secrets/platform.sops.yaml (in memory)
     LZ->>LZ: re-issue OpenBao TLS cert if < 30 days left
     LZ->>T: write seal key, TLS key, DB password, runner token (0600)

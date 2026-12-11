@@ -98,6 +98,11 @@ check "lz ipa runs kinit + ipa + kdestroy"  bash -c "PATH='$WORK/fakebin':\$PATH
 check "admin password reached kinit stdin"  bash -c "[[ \$(cat '$WORK/docker.stdin') == \$(./lz secrets view .freeipa.admin_password) ]]"
 check "admin password never in argv"        bash -c "! grep -qF \"\$(./lz secrets view .freeipa.admin_password)\" '$WORK/docker.argv'"
 
+echo "== systemd unit templates"
+check "user unit does not use LoadCredentialEncrypted" bash -c "! grep -q '^LoadCredentialEncrypted' systemd/gitops-lz.user.service.in"
+check "system unit loads the encrypted credential"     grep -q '^LoadCredentialEncrypted=@LZ_CRED_NAME@:' systemd/gitops-lz.system.service.in
+check "units point at existing docs"                   bash -c "for d in \$(grep -oh 'file://@LZ_ROOT@/[^ ]*' systemd/*.in | sed 's|file://@LZ_ROOT@/||' | sort -u); do [[ -f \$d ]] || exit 1; done"
+
 echo "== runtime rendering"
 bash -c 'source scripts/lib/runtime.sh; render_dns_config; render_openbao_config; render_runtime_secrets' \
   >"$WORK/render.log" 2>&1 || { cat "$WORK/render.log"; bad "render"; }

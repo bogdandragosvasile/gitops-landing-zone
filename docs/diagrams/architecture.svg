@@ -36,7 +36,7 @@
   <rect x="310" y="105" width="230" height="64" rx="6" fill="#0f172a"/>
   <rect x="310" y="105" width="230" height="64" rx="6" fill="rgba(6,78,59,0.55)" stroke="#34d399" stroke-width="1.5"/>
   <text x="425.0" y="126.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">gitops-lz.service</text>
-  <text x="425.0" y="141.0" fill="#cbd5e1" font-size="10" text-anchor="middle">LoadCredentialEncrypted=</text>
+  <text x="425.0" y="141.0" fill="#cbd5e1" font-size="10" text-anchor="middle">systemd-creds --user decrypt</text>
   <text x="425.0" y="156.0" fill="#cbd5e1" font-size="10" text-anchor="middle">runs ./lz start on boot</text>
   <rect x="570" y="105" width="230" height="64" rx="6" fill="#0f172a"/>
   <rect x="570" y="105" width="230" height="64" rx="6" fill="rgba(136,19,55,0.55)" stroke="#fb7185" stroke-width="1.5"/>

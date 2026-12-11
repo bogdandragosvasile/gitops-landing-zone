@@ -2,7 +2,8 @@
 
 ## Start-up order (what `lz start` does)
 
-1. Load the age identity (`$CREDENTIALS_DIRECTORY` in the unit, else `systemd-creds decrypt`).
+1. Load the age identity: `systemd-creds --user decrypt` (user scope, also at boot), or
+   `$CREDENTIALS_DIRECTORY` from `LoadCredentialEncrypted=` (system-scope unit).
 2. Re-issue the OpenBao TLS certificate if fewer than 30 days remain.
 3. Render `~/.local/state/gitops-lz/{coredns,openbao}`, then write the secret
    files into `$LZ_RUNTIME_DIR/secrets` (tmpfs, 0700).

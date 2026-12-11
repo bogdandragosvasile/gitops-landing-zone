@@ -4,7 +4,7 @@
 # runtime.sh — start / stop the landing zone. This is what the systemd unit
 # runs on every boot, which is what makes the platform autonomous:
 #
-#   systemd ─LoadCredentialEncrypted─▶ age identity (unit-private, ramfs)
+#   systemd-creds (--user decrypt, or LoadCredentialEncrypted for the system unit) ─▶ age identity (memory)
 #        └─▶ lz start
 #              ├─ sops decrypt → tmpfs secret files (seal key, DB pw, ...)
 #              ├─ docker compose up    (dns, gitea, openbao, freeipa)

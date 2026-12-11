@@ -9,7 +9,7 @@
   │                                                                                 │
   │  systemd-creds  ── encrypted with the host key (+ TPM2 when present),           │
   │  "gitops-lz-age"   user-scoped on systemd ≥ 256                                 │
-  │        │ LoadCredentialEncrypted= (boot)  /  systemd-creds decrypt (interactive)│
+  │        │ systemd-creds --user decrypt  (system unit: LoadCredentialEncrypted=)  │
   │        ▼                                                                        │
   │  age identity (post-quantum hybrid ML-KEM-768 + X25519) — memory only           │
   │        │ SOPS_AGE_KEY passed to the sops process only                           │
@@ -37,16 +37,20 @@
   seeds OpenBao from SOPS. Secrets created at runtime (Gitea tokens, the FreeIPA
   CA) are written only to OpenBao. Applications keep their own secrets under
   `secret/apps/<app>`.
-* **Autonomy:** the systemd unit (`./lz service install`) loads the credential
-  at boot and runs `lz start`. That decrypts the seal key into tmpfs. OpenBao
-  unseals itself, and ESO re-syncs everything. Nobody has to type a password
-  after a reboot.
+* **Autonomy:** the systemd unit (`./lz service install`) runs `lz start` at
+  boot. With linger enabled, the user unit starts without anyone logging in.
+  `lz start` decrypts the credential (`systemd-creds --user decrypt`, through
+  systemd's credentials service; a system-scope unit uses
+  `LoadCredentialEncrypted=` instead), renders the seal key into tmpfs, and
+  starts the services. OpenBao unseals itself, and ESO re-syncs everything.
+  Nobody has to type a password after a reboot. This was verified with a real
+  reboot on Debian 13 / systemd 257.
 
 ## Where everything lives
 
 | Secret | At rest | At runtime |
 |---|---|---|
-| age identity (master key) | systemd credential | systemd's private ramfs (`$CREDENTIALS_DIRECTORY`) or process memory |
+| age identity (master key) | systemd credential | memory of the `lz` process (system-scope unit: systemd's private ramfs, `$CREDENTIALS_DIRECTORY`) |
 | Platform passwords, OIDC client secrets | `secrets/platform.sops.yaml` | OpenBao kv `secret/platform/*` → ESO → k8s Secrets |
 | OpenBao static seal key | `secrets/platform.sops.yaml` | tmpfs file mounted into the openbao container |
 | OpenBao root token + recovery key | `secrets/openbao-init.sops.yaml` | memory of `lz` processes, only while configuring |

@@ -71,7 +71,9 @@ lz_cred_store() {
 #   2. LZ_AGE_KEY_FILE — explicit break-glass / CI override. Never set this
 #      in normal operation; it exists for disaster recovery from the offline
 #      backup printed by `./lz secrets export-key`.
-#   3. systemd-creds decrypt (user scope: unprivileged; system: sudo).
+#   3. systemd-creds decrypt (user scope: unprivileged, via the
+#      io.systemd.Credentials service — also how the USER unit gets it at
+#      boot; system scope: sudo).
 lz_age_identity() {
   if [[ -n "${CREDENTIALS_DIRECTORY:-}" && -r "${CREDENTIALS_DIRECTORY}/${LZ_CRED_NAME}" ]]; then
     cat "${CREDENTIALS_DIRECTORY}/${LZ_CRED_NAME}"

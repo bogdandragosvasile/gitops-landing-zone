@@ -3,16 +3,19 @@
 # `loginctl enable-linger` makes it start at boot without a login session.
 [Unit]
 Description=GitOps Landing Zone (@LZ_ROOT@)
-Documentation=file://@LZ_ROOT@/docs/OPERATIONS.md
+Documentation=file://@LZ_ROOT@/docs/MANUAL.md file://@LZ_ROOT@/docs/SECURITY.md
 After=default.target
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 # User-scoped credential (`systemd-creds --user encrypt`): bound to this
-# machine AND this user. The per-user manager decrypts it into a private
-# ramfs for this unit; `lz` reads it from $CREDENTIALS_DIRECTORY.
-LoadCredentialEncrypted=@LZ_CRED_NAME@:@LZ_HOME@/.config/credstore.encrypted/@LZ_CRED_NAME@
+# machine AND this user. NOT loaded with LoadCredentialEncrypted=: in a
+# per-user manager that tries to read the root-only host key and fails at
+# boot ("Failed to determine local credential key: Permission denied").
+# `lz start` decrypts it itself with `systemd-creds --user decrypt`, which
+# goes through systemd's io.systemd.Credentials service; the identity stays
+# in that process's memory only.
 RuntimeDirectory=@LZ_NAME@
 RuntimeDirectoryMode=0700
 WorkingDirectory=@LZ_ROOT@
