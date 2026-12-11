@@ -121,8 +121,23 @@ cmd_ipa() {
   return "$rc"
 }
 
+# _lz_hosts_apply <file> <block-file> — replace our marked block in <file>.
+_lz_hosts_apply() {
+  local file="$1" block="$2" marker="# ${LZ_NAME}" current
+  current="$(sed "/^$marker begin/,/^$marker end/d" "$file")"
+  if diff -q <(printf '%s\n%s\n' "$current" "$(cat "$block")") "$file" >/dev/null 2>&1; then
+    log_ok "$file already up to date"
+  else
+    log_info "Updating $file (sudo)"
+    printf '%s\n%s\n' "$current" "$(cat "$block")" | sudo tee "$file.lz-new" >/dev/null
+    sudo cp "$file" "$file.lz-backup"
+    sudo mv "$file.lz-new" "$file"
+    log_ok "$file updated (backup: $file.lz-backup)"
+  fi
+}
+
 cmd_hosts() {
-  local marker="# ${LZ_NAME}" tmp h
+  local marker="# ${LZ_NAME}" tmp h tmpl
   tmp="$(mktemp)"
   {
     echo "$marker begin — managed by ./lz hosts"
@@ -134,16 +149,13 @@ cmd_hosts() {
     for h in $INGRESS_HOSTS; do printf '%s %s\n' "$LZ_BIND_ADDR" "$(fqdn "$h")"; done
     echo "$marker end"
   } > "$tmp"
-  local current
-  current="$(sed "/^$marker begin/,/^$marker end/d" /etc/hosts)"
-  if diff -q <(printf '%s\n%s\n' "$current" "$(cat "$tmp")") /etc/hosts >/dev/null 2>&1; then
-    log_ok "/etc/hosts already up to date"
-  else
-    log_info "Updating /etc/hosts (sudo)"
-    printf '%s\n%s\n' "$current" "$(cat "$tmp")" | sudo tee /etc/hosts.lz-new >/dev/null
-    sudo cp /etc/hosts "/etc/hosts.lz-backup"
-    sudo mv /etc/hosts.lz-new /etc/hosts
-    log_ok "/etc/hosts updated (backup: /etc/hosts.lz-backup)"
+  _lz_hosts_apply /etc/hosts "$tmp"
+  # Cloud images (Multipass, cloud-init with manage_etc_hosts) regenerate
+  # /etc/hosts from a template on every boot; the header names the template.
+  tmpl="$(grep -oE '/etc/cloud/templates/hosts\.[a-z]+\.tmpl' /etc/hosts | head -1 || true)"
+  if [[ -n "$tmpl" && -f "$tmpl" ]]; then
+    _lz_hosts_apply "$tmpl" "$tmp"
+    log_ok "cloud-init manages /etc/hosts — block also kept in $tmpl"
   fi
   rm -f "$tmp"
 }
