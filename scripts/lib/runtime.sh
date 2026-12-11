@@ -81,6 +81,11 @@ render_runtime_secrets() {
     printf -- '--admin-password=%s\n' "$(secret_get .freeipa.admin_password)"
     printf -- '--no-ntp\n'
     printf -- '--no-host-dns\n'
+    # With cgroup: host the container sees the host's root cgroup, which has
+    # no memory.max/memory.current, so IPA's pre-flight RAM probe fails with
+    # "Unable to determine the amount of available RAM" (documented upstream).
+    # Phase 00 checks host RAM instead.
+    printf -- '--skip-mem-check\n'
   } | write_secret_file freeipa_install_options
 }
 

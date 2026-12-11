@@ -110,6 +110,7 @@ check "seal key NOT in openbao.hcl"       bash -c "! grep -rq '$seal' '$STATE'"
 check "seal key file in tmpfs dir"        bash -c "[[ \$(cat '$LZ_RUNTIME_DIR/secrets/openbao_seal_key') == '$seal' ]]"
 check "secrets dir is 0700"               bash -c "[[ \$(stat -c %a '$LZ_RUNTIME_DIR/secrets') == 700 ]]"
 check "freeipa options rendered"          grep -q -- '--realm=LZ.INTERNAL' "$LZ_RUNTIME_DIR/secrets/freeipa_install_options"
+check "freeipa skips cgroup RAM probe"    grep -qx -- '--skip-mem-check' "$LZ_RUNTIME_DIR/secrets/freeipa_install_options"
 check "wipe removes secret files"         bash -c "source scripts/lib/common.sh; wipe_runtime_secrets; [[ -z \$(ls -A '$LZ_RUNTIME_DIR/secrets') ]]"
 rm -rf "$LZ_RUNTIME_DIR"
 
