@@ -9,6 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **HTTPS everywhere, trusted out of the box.**
+  - **Certificates:** every Ingress (Argo CD, Keycloak, Grafana, Prometheus,
+    portal, apps) gets a certificate from cert-manager's `lz-ca` issuer, and a
+    shared Traefik middleware redirects HTTP to HTTPS.
+  - **Gitea:** gets `https://gitea.lz.internal` through Traefik (`gitea-proxy`
+    app); git and Argo CD keep `:3000`.
+  - **SSO:** issuer, redirect URIs and root URLs are all `https://`. Argo CD
+    (`oidc.config.rootCA` from ESO), Grafana (`tls_client_ca`), Gitea (CA
+    mounted) and OpenBao (`oidc_discovery_ca_pem`) verify Keycloak against the
+    landing-zone CA. Gitea → Argo CD webhooks use HTTPS, and stale `http://`
+    hooks are replaced.
+  - **Headscale** stays on HTTP on purpose (phone clients can't trust a
+    private CA) and opts out with `gitops-lz/plain-http`.
+- **`./lz trust` / phase 05** trusts the landing-zone CA and the FreeIPA CA on the
+  install host:
+  - the OS trust store (Debian/Ubuntu, Fedora/RHEL, Arch, openSUSE);
+  - Firefox and Firefox ESR (enterprise policy, merged into an existing `policies.json`);
+  - Chrome/Chromium (per-user NSS database).
+
+  `./lz trust --remove` undoes it, and `teardown --purge` calls it.
+- Phase 14 verifies HTTPS **through the host trust store** for every UI, plus the HTTP → HTTPS redirect.
+- `validate-manifests.sh` fails on any Ingress without an `lz-ca` certificate (unless it opts out explicitly).
+
 ### Fixed
 - `./lz hosts` keeps its block on cloud-init managed hosts (Multipass and other cloud
   images with `manage_etc_hosts`): it also updates `/etc/cloud/templates/hosts.<distro>.tmpl`.

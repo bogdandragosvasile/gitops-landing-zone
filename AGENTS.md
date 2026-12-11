@@ -77,7 +77,11 @@ unset variables. Placeholders never hold secrets.
    the keys safely.
 8. **Run the tests before you commit** (section 7). Report honestly what you
    ran and what you couldn't, e.g. "no Docker here, so not run live".
-9. Don't weaken security to make something work: no `--insecure`, no
+9. **Every Ingress is HTTPS** (`lz-ca` issuer, `tls:`, redirect middleware;
+   see `docs/ADD_YOUR_APP.md` section 7). validate-manifests enforces it. Never add
+   `--insecure`/`-k` to get past a certificate error: run `./lz trust`, or pass
+   `--cacert ~/.local/state/gitops-lz/ca.crt`.
+10. Don't weaken security to make something work: no `--insecure`, no
    `tls_skip_verify`, no wider OpenBao policies, no open NetworkPolicies, no
    `0.0.0.0` binds. Ask the human first.
 
@@ -90,6 +94,7 @@ they're actually needed:
 |---|---|---|
 | Phase 00 (first run) | Be in the `docker` group; log out and in if just added | Docker socket access |
 | Phase 02 / `./lz hosts` | Type the sudo password | writes `/etc/hosts` |
+| Phase 05 / `./lz trust` | sudo (same session) | adds the landing-zone + FreeIPA CAs to the OS trust store and browser policies |
 | Phase 15 / `./lz service install` | sudo once (linger, or the system unit when systemd < 256) | boot-time autostart |
 | `LZ_CRED_SCOPE=system` hosts | sudo for `systemd-creds encrypt/decrypt` | system credential store |
 | Right after phase 01 | **Back up the master key offline**: `./lz secrets export-key` to paper or an offline vault, or add a YubiKey/offline age recipient | without it, losing the machine loses every secret |
@@ -115,7 +120,7 @@ the repo root.
 3. On failure, read the error, fix it (`docs/TROUBLESHOOTING.md`), and resume
    with `./lz bootstrap --from NN`. Don't restart from 00.
 4. When phase 14 passes, tell the human:
-   - URLs (`./lz status`, portal `http://portal.lz.internal`)
+   - URLs (`./lz status`, portal `https://portal.lz.internal`)
    - sign in as **lzadmin**; ask before showing `./lz secrets view .users.lzadmin_password`
    - **back up the master key now** (section 4)
    - commit `.sops.yaml`, `config/age-recipients.txt`, `secrets/` (they are encrypted)
@@ -175,7 +180,7 @@ Follow `docs/ADD_YOUR_APP.md` exactly:
    (`secret: $(env:OIDC_<APP>_SECRET)`, redirect URIs, `groups` default scope),
    and add the env var to `keycloak-config/externalsecret.yaml`.
 4. Configure the app's OIDC with issuer
-   `http://keycloak.lz.internal/realms/lz`, and authorise on the `groups` claim.
+   `https://keycloak.lz.internal/realms/lz`, and authorise on the `groups` claim.
 5. `./lz bootstrap --only 10`, then test login as `dev` and as `lzadmin`.
 
 ### 5.7 Rotate a platform secret

@@ -9,15 +9,17 @@ configs:
   params:
     server.insecure: true            # TLS terminates at Traefik
   cm:
-    url: http://argocd.${LZ_DOMAIN}
+    url: https://argocd.${LZ_DOMAIN}
     admin.enabled: "true"            # break-glass; humans use SSO
     exec.enabled: "false"
     statusbadge.enabled: "true"
     oidc.config: |
       name: FreeIPA (Keycloak)
-      issuer: http://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}
+      issuer: https://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}
       clientID: argocd
       clientSecret: $argocd-oidc:clientSecret
+      # Landing-zone CA (Keycloak's certificate is issued by cert-manager lz-ca).
+      rootCA: $argocd-oidc:rootCA
       cliClientID: argocd-cli
       enablePKCEAuthentication: true
       requestedScopes: ["openid", "profile", "email", "groups"]
@@ -37,8 +39,10 @@ server:
   ingress:
     enabled: true
     ingressClassName: traefik
+    tls: true                        # secret argocd-server-tls, issued by cert-manager
     annotations:
-      traefik.ingress.kubernetes.io/router.entrypoints: web
+      cert-manager.io/cluster-issuer: lz-ca
+      traefik.ingress.kubernetes.io/router.middlewares: kube-system-lz-https-redirect@kubernetescrd
 
 dex:
   enabled: false

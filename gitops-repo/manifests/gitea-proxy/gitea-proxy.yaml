@@ -1,0 +1,62 @@
+# https://gitea.${LZ_DOMAIN} for people: Traefik terminates TLS (cert from
+# lz-ca) and proxies to the Gitea compose container. Machines (Argo CD, git
+# pushes, the runner) keep using http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gitea-proxy
+---
+# No selector: the endpoint is the compose container, not a pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitea
+  namespace: gitea-proxy
+spec:
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+      protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: gitea-compose
+  namespace: gitea-proxy
+  labels:
+    kubernetes.io/service-name: gitea
+addressType: IPv4
+ports:
+  - name: http
+    port: 3000
+    protocol: TCP
+endpoints:
+  - addresses:
+      - ${IP_GITEA}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gitea
+  namespace: gitea-proxy
+  annotations:
+    cert-manager.io/cluster-issuer: lz-ca
+    traefik.ingress.kubernetes.io/router.middlewares: kube-system-lz-https-redirect@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - gitea.${LZ_DOMAIN}
+      secretName: gitea-tls
+  rules:
+    - host: gitea.${LZ_DOMAIN}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gitea
+                port:
+                  number: 3000

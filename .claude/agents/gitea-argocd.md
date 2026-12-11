@@ -22,7 +22,7 @@ Depth 2, parent: platform-infra.
 
 ## Invariants
 - ArgoCD reads every repo under the org through ONE `repo-creds` template (ExternalSecret `gitea-repo-creds`).
-- Repo URLs use `http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}/...` (resolvable in-cluster via lz-dns).
+- Repo URLs use `http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}/...` (machine path, resolvable in-cluster via lz-dns); people use `https://gitea.${LZ_DOMAIN}` (gitea-proxy app).
 - ArgoCD operationState can cache old revisions — `kubectl -n argocd rollout restart deploy/argocd-repo-server`.
 - Gitea credentials go to curl via `-K <(...)`, to git via `GIT_ASKPASS` — never in argv or URLs.
 

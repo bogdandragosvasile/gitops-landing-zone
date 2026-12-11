@@ -43,7 +43,7 @@ bash build.sh
 # 2. Everything else happens via GitOps — push this repo to Gitea and ArgoCD syncs.
 ```
 
-Then open [http://industry40.lz.internal](http://industry40.lz.internal).
+Then open [https://industry40.lz.internal](https://industry40.lz.internal).
 
 ## Development
 

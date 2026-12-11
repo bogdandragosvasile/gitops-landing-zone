@@ -11,6 +11,8 @@ set -euo pipefail
 LZ_ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 # shellcheck source=scripts/lib/runtime.sh
 source "$LZ_ROOT/scripts/lib/runtime.sh"
+# shellcheck source=scripts/lib/trust.sh
+source "$LZ_ROOT/scripts/lib/trust.sh"
 
 PHASE_DIR="$LZ_ROOT/scripts/phases"
 
@@ -40,6 +42,7 @@ Secrets  (systemd-creds → age → SOPS → OpenBao → External Secrets)
 
 Host
   hosts                               Write the /etc/hosts block (sudo)
+  trust [--remove]                    Trust the landing-zone + FreeIPA CAs (OS store, Firefox, Chrome)
   service install|uninstall|status    systemd unit that runs 'lz start' on boot
 
 Data
@@ -212,6 +215,7 @@ cmd_teardown() {
     [[ "$ack" == "$K3D_CLUSTER_NAME" ]] || die "Aborted."
     compose down -v --remove-orphans || true
     rm -f "$LZ_BAO_INIT_FILE"
+    lz_trust remove || true
     log_warn "Removed ${LZ_BAO_INIT_FILE#"$LZ_ROOT"/}: the next bootstrap re-initialises OpenBao."
   else
     compose down --remove-orphans || true
@@ -237,6 +241,7 @@ main() {
     ipa)        cmd_ipa "$@" ;;
     sops)       lz_load_identity; SOPS_AGE_KEY="$_LZ_AGE_IDENTITY" sops "$@" ;;
     hosts)      cmd_hosts ;;
+    trust)      if [[ "${1:-}" == --remove ]]; then lz_trust remove; else lz_trust install; fi ;;
     service)    cmd_service "$@" ;;
     backup)     bash "$LZ_ROOT/scripts/backup.sh" "$@" ;;
     restore)    bash "$LZ_ROOT/scripts/restore.sh" "$@" ;;

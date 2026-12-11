@@ -5,8 +5,9 @@
 # Gitea and OpenBao run outside Kubernetes, so they are configured here.
 source "$(dirname "$0")/../lib/bao.sh"
 
-ISSUER="http://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}"
-discovery_ok() { curl -fsS --max-time 5 --resolve "keycloak.${LZ_DOMAIN}:80:127.0.0.1" "$ISSUER/.well-known/openid-configuration" >/dev/null; }
+ISSUER="https://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}"
+LZ_CA="$LZ_STATE_DIR/ca.crt"
+discovery_ok() { curl -fsS --max-time 5 --cacert "$LZ_CA" --resolve "keycloak.${LZ_DOMAIN}:443:127.0.0.1" "$ISSUER/.well-known/openid-configuration" >/dev/null; }
 wait_until 900 "Keycloak realm ${KEYCLOAK_REALM}" discovery_ok
 
 # --- Gitea --------------------------------------------------------------------------
@@ -32,6 +33,7 @@ fi
 bao_auth_enabled oidc || { bao auth enable oidc >/dev/null; log_ok "OpenBao: auth/oidc enabled"; }
 secret_get .oidc.openbao | bao write auth/oidc/config \
   oidc_discovery_url="$ISSUER" \
+  oidc_discovery_ca_pem=@/openbao/tls/ca.crt \
   oidc_client_id=openbao \
   oidc_client_secret=- \
   default_role=default >/dev/null

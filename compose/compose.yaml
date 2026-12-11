@@ -75,7 +75,9 @@ services:
       GITEA__database__PASSWD__FILE: /run/secrets/gitea_db_password
       GITEA__server__DOMAIN: gitea.${LZ_DOMAIN}
       GITEA__server__SSH_DOMAIN: gitea.${LZ_DOMAIN}
-      GITEA__server__ROOT_URL: http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}/
+      # People use https://gitea.${LZ_DOMAIN} (Traefik + lz-ca, see the gitea-proxy
+      # app); the SSO callback is built from ROOT_URL. Machines keep :${GITEA_HTTP_PORT}.
+      GITEA__server__ROOT_URL: https://gitea.${LZ_DOMAIN}/
       GITEA__server__SSH_PORT: ${GITEA_SSH_PORT}
       GITEA__server__SSH_LISTEN_PORT: "22"
       GITEA__server__LFS_START_SERVER: "true"
@@ -105,6 +107,9 @@ services:
     volumes:
       - gitea-data:/data
       - /etc/localtime:/etc/localtime:ro
+      # Trust the landing-zone CA (Keycloak OIDC, Argo CD webhooks over HTTPS).
+      # Go reads every file in /etc/ssl/certs in addition to the bundle.
+      - ${LZ_STATE_DIR}/ca.crt:/etc/ssl/certs/gitops-lz-ca.crt:ro
     networks:
       gitops:
         ipv4_address: ${IP_GITEA}

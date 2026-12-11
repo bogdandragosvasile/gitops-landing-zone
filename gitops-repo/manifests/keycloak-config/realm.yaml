@@ -134,9 +134,9 @@ data:
         secret: $(env:OIDC_ARGOCD_SECRET)
         standardFlowEnabled: true
         directAccessGrantsEnabled: false
-        redirectUris: ["http://argocd.${LZ_DOMAIN}/auth/callback"]
-        webOrigins: ["http://argocd.${LZ_DOMAIN}"]
-        attributes: {pkce.code.challenge.method: S256, post.logout.redirect.uris: "http://argocd.${LZ_DOMAIN}/*"}
+        redirectUris: ["https://argocd.${LZ_DOMAIN}/auth/callback"]
+        webOrigins: ["https://argocd.${LZ_DOMAIN}"]
+        attributes: {pkce.code.challenge.method: S256, post.logout.redirect.uris: "https://argocd.${LZ_DOMAIN}/*"}
         defaultClientScopes: [web-origins, acr, basic, profile, email, roles, groups]
       - clientId: argocd-cli
         name: Argo CD CLI
@@ -154,8 +154,8 @@ data:
         secret: $(env:OIDC_GITEA_SECRET)
         standardFlowEnabled: true
         directAccessGrantsEnabled: false
-        redirectUris: ["http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}/user/oauth2/keycloak/callback"]
-        webOrigins: ["http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}"]
+        redirectUris: ["https://gitea.${LZ_DOMAIN}/user/oauth2/keycloak/callback"]
+        webOrigins: ["https://gitea.${LZ_DOMAIN}"]
         defaultClientScopes: [web-origins, acr, basic, profile, email, roles, groups]
       - clientId: grafana
         name: Grafana
@@ -164,9 +164,9 @@ data:
         secret: $(env:OIDC_GRAFANA_SECRET)
         standardFlowEnabled: true
         directAccessGrantsEnabled: false
-        redirectUris: ["http://grafana.${LZ_DOMAIN}/login/generic_oauth"]
-        webOrigins: ["http://grafana.${LZ_DOMAIN}"]
-        attributes: {pkce.code.challenge.method: S256, post.logout.redirect.uris: "http://grafana.${LZ_DOMAIN}/*"}
+        redirectUris: ["https://grafana.${LZ_DOMAIN}/login/generic_oauth"]
+        webOrigins: ["https://grafana.${LZ_DOMAIN}"]
+        attributes: {pkce.code.challenge.method: S256, post.logout.redirect.uris: "https://grafana.${LZ_DOMAIN}/*"}
         defaultClientScopes: [web-origins, acr, basic, profile, email, roles, groups]
       - clientId: openbao
         name: OpenBao

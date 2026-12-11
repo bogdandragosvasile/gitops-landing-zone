@@ -12,7 +12,7 @@ app_healthy() {
 
 # Order follows the sync waves; Keycloak's first boot is the slow one.
 for app in metallb metallb-config external-secrets openbao-store cert-manager cert-manager-config argocd \
-           keycloak-postgres keycloak keycloak-config monitoring loki alloy local-ingress; do
+           keycloak-postgres keycloak keycloak-config monitoring loki alloy local-ingress gitea-proxy; do
   wait_until 900 "application $app Synced/Healthy" app_healthy "$app" \
     || log_warn "$app is not healthy yet — check: kubectl -n argocd get application $app -o yaml"
 done

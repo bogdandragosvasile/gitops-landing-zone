@@ -194,7 +194,7 @@ html, body {
       <div class="card-desc">Users, groups, Kerberos &middot; source of truth for identity</div>
       <div class="card-creds">admin &middot; <code>./lz secrets view .freeipa</code></div>
     </a>
-    <a class="card" href="http://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}/account">
+    <a class="card" href="https://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}/account">
       <div class="card-label"><span class="dot dot-blue"></span>SSO / OIDC</div>
       <div class="card-name">Keycloak</div>
       <div class="card-url">keycloak.${LZ_DOMAIN}</div>
@@ -212,28 +212,28 @@ html, body {
 
   <div class="section-title">Platform Services</div>
   <div class="grid">
-    <a class="card" href="http://argocd.${LZ_DOMAIN}">
+    <a class="card" href="https://argocd.${LZ_DOMAIN}">
       <div class="card-label"><span class="dot dot-blue"></span>GITOPS</div>
       <div class="card-name">Argo CD</div>
       <div class="card-url">argocd.${LZ_DOMAIN}</div>
       <div class="card-desc">GitOps controller &middot; app-of-apps</div>
       <div class="card-creds">SSO &middot; ${{LZ_ADMIN_GROUP}} = admin</div>
     </a>
-    <a class="card" href="http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}">
+    <a class="card" href="https://gitea.${LZ_DOMAIN}">
       <div class="card-label"><span class="dot dot-blue"></span>GIT + CI</div>
       <div class="card-name">Gitea</div>
-      <div class="card-url">gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}</div>
+      <div class="card-url">gitea.${LZ_DOMAIN}</div>
       <div class="card-desc">Git server &middot; packages &middot; Actions runner</div>
       <div class="card-creds">Sign in with Keycloak</div>
     </a>
-    <a class="card" href="http://grafana.${LZ_DOMAIN}">
+    <a class="card" href="https://grafana.${LZ_DOMAIN}">
       <div class="card-label"><span class="dot dot-green"></span>OBSERVABILITY</div>
       <div class="card-name">Grafana</div>
       <div class="card-url">grafana.${LZ_DOMAIN}</div>
       <div class="card-desc">Dashboards &middot; Prometheus + Loki (Alloy)</div>
       <div class="card-creds">SSO &middot; role from FreeIPA group</div>
     </a>
-    <a class="card" href="http://prometheus.${LZ_DOMAIN}">
+    <a class="card" href="https://prometheus.${LZ_DOMAIN}">
       <div class="card-label"><span class="dot dot-green"></span>METRICS</div>
       <div class="card-name">Prometheus</div>
       <div class="card-url">prometheus.${LZ_DOMAIN}</div>
@@ -243,7 +243,7 @@ html, body {
 
   <div class="section-title">Your Applications</div>
   <div class="grid">
-    <a class="card" href="http://industry40.${LZ_DOMAIN}">
+    <a class="card" href="https://industry40.${LZ_DOMAIN}">
       <div class="card-label"><span class="dot dot-yellow"></span>DEMO APP</div>
       <div class="card-name">Industry 4.0</div>
       <div class="card-url">industry40.${LZ_DOMAIN}</div>

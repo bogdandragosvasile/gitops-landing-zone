@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# PHASE: FreeIPA — wait for install, groups, users, Keycloak bind account, CA → OpenBao
+# PHASE: FreeIPA — install, groups, users, Keycloak bind account, CA → OpenBao + host trust
 #
 # First start runs ipa-server-install inside the container (10-20 min).
 source "$(dirname "$0")/../lib/bao.sh"
+# shellcheck source=scripts/lib/trust.sh
+source "$(dirname "$0")/../lib/trust.sh"
 
 IPA=freeipa
 CC="FILE:/run/lz-admin.ccache"
@@ -101,3 +103,7 @@ unset BIND_PW
 # --- IPA CA → OpenBao (Keycloak trusts it for LDAPS via External Secrets) --------
 docker exec "$IPA" cat /etc/ipa/ca.crt | bao_kv_set_field freeipa ca_crt
 log_ok "FreeIPA CA certificate stored in OpenBao"
+
+# --- Trust the landing-zone + FreeIPA CAs on this host -----------------------------
+# Every https://*.${LZ_DOMAIN} page then verifies in the OS, Firefox and Chrome.
+lz_trust install

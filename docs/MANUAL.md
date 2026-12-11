@@ -5,7 +5,7 @@ identity (FreeIPA), one secret store (OpenBao) and one root of trust (a master
 key sealed in systemd-creds). Everything starts unattended after a reboot.
 
 > [!NOTE]
-> This manual is also served at `http://portal.lz.internal/manual.html`. The
+> This manual is also served at `https://portal.lz.internal/manual.html`. The
 > source is `docs/MANUAL.md` in the landing-zone repository.
 
 ## 1. What you get
@@ -13,14 +13,14 @@ key sealed in systemd-creds). Everything starts unattended after a reboot.
 | Component | Role | Where |
 |---|---|---|
 | **FreeIPA** | Users, groups, Kerberos: the identity source of truth | compose, `https://ipa.lz.internal` |
-| **Keycloak** | OIDC broker; federates FreeIPA over LDAPS | k3d, `http://keycloak.lz.internal` |
+| **Keycloak** | OIDC broker; federates FreeIPA over LDAPS | k3d, `https://keycloak.lz.internal` |
 | **OpenBao** | Runtime secret store, auto-unsealed (static seal) | compose, `https://bao.lz.internal:8200` |
 | **SOPS + age** | Encrypted secrets in git (transport and bootstrap) | `secrets/*.sops.yaml` |
 | **systemd-creds** | Holds the age master key, bound to this machine | `~/.config/credstore.encrypted/` or `/etc/credstore.encrypted/` |
 | **External Secrets** | OpenBao → Kubernetes Secrets | k3d |
-| **Argo CD** | GitOps (app-of-apps), SSO | `http://argocd.lz.internal` |
-| **Gitea** + runner | Git, packages, Actions, SSO | `http://gitea.lz.internal:3000` |
-| **Prometheus / Grafana / Loki / Alloy** | Metrics, dashboards (SSO), logs | `http://grafana.lz.internal` |
+| **Argo CD** | GitOps (app-of-apps), SSO | `https://argocd.lz.internal` |
+| **Gitea** + runner | Git, packages, Actions, SSO | `https://gitea.lz.internal` (git over `:3000`) |
+| **Prometheus / Grafana / Loki / Alloy** | Metrics, dashboards (SSO), logs | `https://grafana.lz.internal` |
 | **cert-manager** | `lz-ca` ClusterIssuer (landing-zone CA) | k3d |
 | **MetalLB + Traefik** | LoadBalancer IP `172.20.0.200`, ingress | k3d |
 | **CoreDNS (lz-dns)** | Authoritative for `lz.internal`, wildcard to the ingress | compose, `172.20.0.2` |
@@ -113,15 +113,31 @@ Users and groups live in FreeIPA only (Keycloak's LDAP link is read-only):
 
 Keycloak picks the change up on the next login (or the 5-minute changed-users sync).
 
-### Trusting the HTTPS endpoints
+### HTTPS and certificate trust
 
-OpenBao uses the landing-zone CA, and FreeIPA uses its own CA:
+Every UI is served over **HTTPS**, and plain `http://` redirects to it.
+The one exception is Headscale, which stays on HTTP because phone Tailscale
+apps can't trust a private CA.
+- **Ingress certificates** are issued by cert-manager's `lz-ca` ClusterIssuer
+  and renewed automatically.
+- **OpenBao** uses a certificate from the same landing-zone CA.
+- **FreeIPA** has its own CA.
+
+**Phase 05 trusts both CAs on the install host automatically:**
+- the OS trust store (Debian/Ubuntu, Fedora/RHEL, Arch, openSUSE), so `curl`,
+  `git` and the CLIs work;
+- Firefox and Firefox ESR, through an enterprise policy merged into any
+  existing `policies.json` (restart Firefox afterwards);
+- Chrome/Chromium, through the per-user NSS database (needs `certutil`:
+  `libnss3-tools` / `nss-tools`).
 
 ```bash
-sudo cp ~/.local/state/gitops-lz/ca.crt /usr/local/share/ca-certificates/gitops-lz.crt
-docker exec freeipa cat /etc/ipa/ca.crt | sudo tee /usr/local/share/ca-certificates/gitops-lz-ipa.crt
-sudo update-ca-certificates
+./lz trust            # re-run (idempotent), e.g. after installing a browser
+./lz trust --remove   # undo; also done by ./lz teardown --purge
 ```
+
+Other machines that reach the landing zone need both certificates from
+`~/.local/state/gitops-lz/trust/` imported into their trust store.
 
 ## 5. Secrets
 
