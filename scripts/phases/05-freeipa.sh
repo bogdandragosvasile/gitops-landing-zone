@@ -30,6 +30,21 @@ for g in "$LZ_ADMIN_GROUP" "$LZ_DEV_GROUP"; do
   fi
 done
 
+# --- Managed-account password policy -------------------------------------------
+# lzadmin/dev have passwords that live in SOPS + OpenBao, so they must not
+# expire after IPA's default 90 days. IPA rejects an expiry beyond the
+# applicable policy's max life, so these accounts get their own group with a
+# long-lifetime policy; real users keep the global policy.
+MANAGED_GROUP=lz-managed
+MANAGED_MAXLIFE_DAYS=20000
+if ! ipa group-show "$MANAGED_GROUP" >/dev/null 2>&1; then
+  ipa group-add "$MANAGED_GROUP" --desc="Accounts whose passwords are managed in SOPS/OpenBao" >/dev/null
+fi
+if ! ipa pwpolicy-show "$MANAGED_GROUP" >/dev/null 2>&1; then
+  ipa pwpolicy-add "$MANAGED_GROUP" --maxlife="$MANAGED_MAXLIFE_DAYS" --priority=10 >/dev/null
+fi
+log_ok "password policy for $MANAGED_GROUP (max life ${MANAGED_MAXLIFE_DAYS}d)"
+
 # --- Users ------------------------------------------------------------------------
 # ensure_user <uid> <first> <last> <password> <groups...>
 ensure_user() {
@@ -39,13 +54,15 @@ ensure_user() {
       --email="$uid@${LZ_DOMAIN}" --password >/dev/null
     log_ok "user $uid created"
   fi
-  # Passwords set by an admin are "expired" in IPA; these are managed
-  # accounts whose passwords live in SOPS/OpenBao, so push expiry out.
+  # Passwords set by an admin are "expired" in IPA. Join the managed group
+  # first, then push the expiry out to just inside that group's policy.
+  ipa group-add-member "$MANAGED_GROUP" --users="$uid" >/dev/null 2>&1 || true
+  local exp; exp="$(date -u -d "+$(( MANAGED_MAXLIFE_DAYS - 10 )) days" +%Y%m%d000000Z)"
   ldapmod >/dev/null <<EOF
 dn: uid=$uid,cn=users,cn=accounts,${LZ_BASE_DN}
 changetype: modify
 replace: krbPasswordExpiration
-krbPasswordExpiration: 20991231000000Z
+krbPasswordExpiration: $exp
 EOF
   local g
   for g in "$@"; do
