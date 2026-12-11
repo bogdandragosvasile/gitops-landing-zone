@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.1] — 2026-12-11
+
 ### Added
 - **HTTPS everywhere, trusted out of the box.**
   - **Certificates:** every Ingress (Argo CD, Keycloak, Grafana, Prometheus,
@@ -448,9 +450,7 @@ Initial release of the GitOps Landing Zone.
 - **12 reusable skills**: `/kubectl-status`, `/argocd-sync`, `/docker-build-import`, `/helm-validate`, `/kubeseal-secret`, `/bootstrap-phase`, `/gitea-api`, `/keycloak-admin`, `/kustomize-build`, `/grafana-dashboard`, `/cluster-health`, `/netpol-test`
 - `.env.example` with all required variables; `.gitleaks.toml` secret scanner config
 
-[Unreleased]: https://github.com/bogdandragosvasile/gitops-landing-zone/compare/v1.3.0...HEAD
-[1.3.0]: https://github.com/bogdandragosvasile/gitops-landing-zone/compare/v1.2.0...v1.3.0
-[1.2.0]: https://github.com/bogdandragosvasile/gitops-landing-zone/compare/v1.1.1...v1.2.0
-[1.1.1]: https://github.com/bogdandragosvasile/gitops-landing-zone/compare/v1.1.0...v1.1.1
-[1.1.0]: https://github.com/bogdandragosvasile/gitops-landing-zone/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/bogdandragosvasile/gitops-landing-zone/releases/tag/v1.0.0
+[Unreleased]: https://github.com/bogdandragosvasile/gitops-landing-zone/compare/v2.1.1...HEAD
+[2.1.1]: https://github.com/bogdandragosvasile/gitops-landing-zone/compare/v2.0.1...v2.1.1
+[2.0.1]: https://github.com/bogdandragosvasile/gitops-landing-zone/compare/v2.0.0...v2.0.1
+[2.0.0]: https://github.com/bogdandragosvasile/gitops-landing-zone/releases/tag/v2.0.0
