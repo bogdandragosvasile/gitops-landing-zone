@@ -36,6 +36,22 @@ configs:
     createSecret: true
 
 server:
+  # Trust the landing-zone CA system-wide in argocd-server: oidc.config.rootCA
+  # covers the login code exchange, but session-token verification uses a
+  # separate client that only sees the system pool (Go reads every file in
+  # /etc/ssl/certs). Same certificate, from the argocd-oidc ExternalSecret.
+  volumes:
+    - name: lz-ca
+      secret:
+        secretName: argocd-oidc
+        items:
+          - key: rootCA
+            path: gitops-lz-ca.crt
+  volumeMounts:
+    - name: lz-ca
+      mountPath: /etc/ssl/certs/gitops-lz-ca.crt
+      subPath: gitops-lz-ca.crt
+      readOnly: true
   ingress:
     enabled: true
     ingressClassName: traefik

@@ -28,6 +28,12 @@ else
   gitea admin auth add-oauth "${oauth_args[@]}" >/dev/null
   log_ok "Gitea: OIDC source 'keycloak' added"
 fi
+# The running server loads OAuth providers (and their OIDC discovery) at start
+# only; without a restart it keeps the old issuer ("issuer in token does not
+# match issuer in OpenIDConfig discovery").
+docker restart gitea >/dev/null
+gitea_healthy() { [[ "$(docker inspect -f '{{.State.Health.Status}}' gitea 2>/dev/null)" == healthy ]]; }
+wait_until 120 "Gitea restarted with the OIDC source" gitea_healthy
 
 # --- OpenBao ------------------------------------------------------------------------
 bao_auth_enabled oidc || { bao auth enable oidc >/dev/null; log_ok "OpenBao: auth/oidc enabled"; }
