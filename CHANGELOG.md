@@ -30,8 +30,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Chrome/Chromium (per-user NSS database).
 
   `./lz trust --remove` undoes it, and `teardown --purge` calls it.
-- Phase 14 verifies HTTPS **through the host trust store** for every UI, plus the HTTP → HTTPS redirect.
-- `validate-manifests.sh` fails on any Ingress without an `lz-ca` certificate (unless it opts out explicitly).
+- Phase 14 verifies HTTPS **through the host trust store** for every UI, plus the HTTP → HTTPS redirect,
+  and performs **real SSO logins** (Grafana, Argo CD, Gitea) via `scripts/lib/sso_check.py`.
+- `validate-manifests.sh` fails on any Ingress without an `lz-ca` certificate (unless it opts out explicitly)
+  or without explicit `web,websecure` entrypoints.
+
+### Fixed (found while rolling HTTPS out live)
+- Argo CD verifies session tokens with a client that ignores `oidc.config.rootCA`, which caused
+  "x509: unknown authority" after login. `argocd-server` now also mounts the CA into `/etc/ssl/certs`.
+- Gitea loads OAuth providers only at startup, so after an OIDC change it reported
+  "issuer in token does not match". Phase 13 now restarts Gitea after changing the source.
+- The bootstrap Helm install left `entrypoints: web` on the Argo CD Ingress, so HTTPS returned 404.
+  Every TLS Ingress now sets `web,websecure` explicitly.
+- Argo CD excludes EndpointSlices by default, so `https://gitea` returned 503. Phase 11 now applies the slice.
+- Phase 10 asks Argo CD to refresh right after pushing.
 
 ### Fixed
 - `./lz hosts` keeps its block on cloud-init managed hosts (Multipass and other cloud
