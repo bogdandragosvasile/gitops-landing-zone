@@ -43,6 +43,7 @@ check "secrets file is SOPS-encrypted"    grep -q 'ENC\[AES256_GCM' secrets/plat
 identity="$(bash -c 'source scripts/lib/creds.sh; lz_age_identity')"
 check "identity never written to repo/state" bash -c "! grep -rqF '$identity' . '$HOME'"
 check "credential file is not plaintext"  bash -c "! grep -qF '$identity' '$CRED'"
+check "credential file is 0600"           bash -c "[[ \$(stat -c %a '$CRED') == 600 ]]"
 
 pw="$(./lz secrets view .gitea.admin_password 2>/dev/null)"
 check "decrypt via ./lz secrets view"     test "${#pw}" -eq 32

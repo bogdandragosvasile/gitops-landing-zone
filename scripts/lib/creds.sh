@@ -59,9 +59,11 @@ lz_cred_store() {
   if [[ "$scope" == "user" ]]; then
     install -d -m 0700 "$(dirname "$p")"
     systemd-creds --user encrypt --name="$LZ_CRED_NAME" - "$p"
+    chmod 0600 "$p"
   else
     sudo install -d -m 0700 /etc/credstore.encrypted
     sudo systemd-creds encrypt --name="$LZ_CRED_NAME" - "$p"
+    sudo chmod 0600 "$p"
   fi
 }
 
