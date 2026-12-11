@@ -5,6 +5,8 @@ metadata:
   namespace: headscale
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: web
+    # Tailscale apps on phones can't trust the private landing-zone CA.
+    gitops-lz/plain-http: "tailscale clients cannot trust the private CA"
 spec:
   ingressClassName: traefik
   rules:

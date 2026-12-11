@@ -47,9 +47,14 @@ metadata:
   name: portal
   namespace: portal
   annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: web
+    cert-manager.io/cluster-issuer: lz-ca
+    traefik.ingress.kubernetes.io/router.middlewares: kube-system-lz-https-redirect@kubernetescrd
 spec:
   ingressClassName: traefik
+  tls:
+    - hosts:
+        - portal.${LZ_DOMAIN}
+      secretName: portal-tls
   rules:
     - host: portal.${LZ_DOMAIN}
       http:

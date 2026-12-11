@@ -1,0 +1,29 @@
+# https://gitea.${LZ_DOMAIN} — Traefik + lz-ca in front of the Gitea compose container.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gitea-proxy
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "6"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: http://gitea.${LZ_DOMAIN}:${GITEA_HTTP_PORT}/${GITEA_ORG}/${GITEA_REPO}.git
+    targetRevision: main
+    path: manifests/gitea-proxy
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gitea-proxy
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m

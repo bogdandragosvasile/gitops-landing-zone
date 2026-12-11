@@ -11,8 +11,12 @@ grafana:
     enabled: true
     ingressClassName: traefik
     hosts: [grafana.${LZ_DOMAIN}]
+    tls:
+      - hosts: [grafana.${LZ_DOMAIN}]
+        secretName: grafana-tls
     annotations:
-      traefik.ingress.kubernetes.io/router.entrypoints: web
+      cert-manager.io/cluster-issuer: lz-ca
+      traefik.ingress.kubernetes.io/router.middlewares: kube-system-lz-https-redirect@kubernetescrd
   envValueFrom:
     GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
       secretKeyRef:
@@ -20,9 +24,9 @@ grafana:
         key: client_secret
   grafana.ini:
     server:
-      root_url: http://grafana.${LZ_DOMAIN}
+      root_url: https://grafana.${LZ_DOMAIN}
     auth:
-      signout_redirect_url: http://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/logout?client_id=grafana&post_logout_redirect_uri=http%3A%2F%2Fgrafana.${LZ_DOMAIN}%2Flogin
+      signout_redirect_url: https://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/logout?client_id=grafana&post_logout_redirect_uri=https%3A%2F%2Fgrafana.${LZ_DOMAIN}%2Flogin
     auth.generic_oauth:
       enabled: true
       name: FreeIPA (Keycloak)
@@ -30,10 +34,12 @@ grafana:
       allow_sign_up: true
       client_id: grafana
       scopes: openid email profile groups
-      auth_url: http://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/auth
-      token_url: http://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/token
-      api_url: http://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/userinfo
+      auth_url: https://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/auth
+      token_url: https://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/token
+      api_url: https://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/userinfo
       use_pkce: true
+      # Keycloak's certificate is issued by the landing-zone CA (ESO secret lz-ca).
+      tls_client_ca: /etc/grafana/lz-ca/ca.crt
       use_refresh_token: true
       login_attribute_path: preferred_username
       groups_attribute_path: groups
@@ -45,6 +51,11 @@ grafana:
       searchNamespace: ALL
     datasources:
       enabled: true
+  extraSecretMounts:
+    - name: lz-ca
+      secretName: lz-ca
+      mountPath: /etc/grafana/lz-ca
+      readOnly: true
   additionalDataSources:
     - name: Loki
       type: loki
@@ -59,8 +70,12 @@ prometheus:
     enabled: true
     ingressClassName: traefik
     hosts: [prometheus.${LZ_DOMAIN}]
+    tls:
+      - hosts: [prometheus.${LZ_DOMAIN}]
+        secretName: prometheus-tls
     annotations:
-      traefik.ingress.kubernetes.io/router.entrypoints: web
+      cert-manager.io/cluster-issuer: lz-ca
+      traefik.ingress.kubernetes.io/router.middlewares: kube-system-lz-https-redirect@kubernetescrd
   prometheusSpec:
     retention: 7d
     storageSpec: {}

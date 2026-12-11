@@ -1,0 +1,14 @@
+# HTTP → HTTPS for every Ingress that references it:
+#   traefik.ingress.kubernetes.io/router.middlewares: kube-system-lz-https-redirect@kubernetescrd
+# redirectScheme only acts on plain-HTTP requests, so the same router can serve
+# both entrypoints. (Headscale deliberately doesn't use it: phone clients
+# can't trust the private CA.)
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: lz-https-redirect
+  namespace: kube-system
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true

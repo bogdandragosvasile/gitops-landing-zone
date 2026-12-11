@@ -4,9 +4,14 @@ metadata:
   name: industry40
   namespace: industry40
   annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: web
+    cert-manager.io/cluster-issuer: lz-ca
+    traefik.ingress.kubernetes.io/router.middlewares: kube-system-lz-https-redirect@kubernetescrd
 spec:
   ingressClassName: traefik
+  tls:
+    - hosts:
+        - industry40.${LZ_DOMAIN}
+      secretName: industry40-tls
   rules:
     - host: industry40.${LZ_DOMAIN}
       http:

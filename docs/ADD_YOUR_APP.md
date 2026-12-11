@@ -69,19 +69,26 @@ build_and_import my-app:dev ./my-app
 4. Authorise with the `groups` claim (`lz-admins`, `lz-developers`, or a new
    FreeIPA group).
 
-## 7. TLS (optional)
+## 7. TLS (required)
+
+Every Ingress serves HTTPS with a certificate from `lz-ca`, and
+`tests/validate-manifests.sh` fails if one doesn't:
 
 ```yaml
 metadata:
   annotations:
     cert-manager.io/cluster-issuer: lz-ca
+    traefik.ingress.kubernetes.io/router.middlewares: kube-system-lz-https-redirect@kubernetescrd
 spec:
   tls:
-    - hosts: [my-app.lz.internal]
+    - hosts:
+        - my-app.lz.internal
       secretName: my-app-tls
 ```
 
-Trust the CA on your host (`docs/MANUAL.md`, section 4).
+The install host already trusts the CA (`./lz trust`). If an app really must
+stay on HTTP, opt out explicitly with
+`gitops-lz/plain-http: "<reason>"` (see Headscale).
 
 ## 8. A domain agent (optional)
 

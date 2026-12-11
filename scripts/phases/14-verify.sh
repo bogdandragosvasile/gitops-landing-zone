@@ -26,23 +26,44 @@ dns_check() {
 }
 t "in-cluster DNS for *.${LZ_DOMAIN}" dns_check
 
-ISSUER="http://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}"
-t "Keycloak OIDC discovery" curl -fsS --resolve "keycloak.${LZ_DOMAIN}:80:127.0.0.1" "$ISSUER/.well-known/openid-configuration"
+LZ_CA="$LZ_STATE_DIR/ca.crt"
+ISSUER="https://keycloak.${LZ_DOMAIN}/realms/${KEYCLOAK_REALM}"
+t "Keycloak OIDC discovery" curl -fsS --cacert "$LZ_CA" --resolve "keycloak.${LZ_DOMAIN}:443:127.0.0.1" "$ISSUER/.well-known/openid-configuration"
 
 # FreeIPA → Keycloak federation: trigger a full LDAP sync, expect lzadmin.
 kc_federation() {
-  local kc="http://keycloak.${LZ_DOMAIN}" tok id
-  tok="$(curl -fsS --resolve "keycloak.${LZ_DOMAIN}:80:127.0.0.1" "$kc/realms/master/protocol/openid-connect/token" \
+  local kc="https://keycloak.${LZ_DOMAIN}" tok id
+  tok="$(curl -fsS --cacert "$LZ_CA" --resolve "keycloak.${LZ_DOMAIN}:443:127.0.0.1" "$kc/realms/master/protocol/openid-connect/token" \
           -K <(printf 'data = "grant_type=password&client_id=admin-cli&username=admin&password=%s"\n' "$(secret_get .keycloak.admin_password)") \
           | yq -p json '.access_token')"
-  id="$(curl -fsS --resolve "keycloak.${LZ_DOMAIN}:80:127.0.0.1" -H "Authorization: Bearer $tok" \
+  id="$(curl -fsS --cacert "$LZ_CA" --resolve "keycloak.${LZ_DOMAIN}:443:127.0.0.1" -H "Authorization: Bearer $tok" \
           "$kc/admin/realms/${KEYCLOAK_REALM}/components?type=org.keycloak.storage.UserStorageProvider&name=freeipa" | yq -p json '.[0].id')"
-  curl -fsS --resolve "keycloak.${LZ_DOMAIN}:80:127.0.0.1" -X POST -H "Authorization: Bearer $tok" \
+  curl -fsS --cacert "$LZ_CA" --resolve "keycloak.${LZ_DOMAIN}:443:127.0.0.1" -X POST -H "Authorization: Bearer $tok" \
     "$kc/admin/realms/${KEYCLOAK_REALM}/user-storage/$id/sync?action=triggerFullSync" >/dev/null
-  curl -fsS --resolve "keycloak.${LZ_DOMAIN}:80:127.0.0.1" -H "Authorization: Bearer $tok" \
+  curl -fsS --cacert "$LZ_CA" --resolve "keycloak.${LZ_DOMAIN}:443:127.0.0.1" -H "Authorization: Bearer $tok" \
     "$kc/admin/realms/${KEYCLOAK_REALM}/users?username=lzadmin&exact=true" | yq -p json -e '.[0].federationLink' >/dev/null
 }
 t "Keycloak federates FreeIPA (LDAPS sync finds lzadmin)" kc_federation
+
+# HTTPS as a user meets it: the HOST trust store (no --cacert), so this also
+# proves `./lz trust` worked and cert-manager issued every certificate.
+https_trusted() {  # https_trusted <host> [port]
+  local h="$1.${LZ_DOMAIN}" port="${2:-443}" resolve=()
+  # Ingress names go through the k3d load balancer on the host; ipa/bao resolve via /etc/hosts.
+  [[ "$1" == ipa || "$1" == bao ]] || resolve=(--resolve "$h:$port:127.0.0.1")
+  curl -fsS -o /dev/null "${resolve[@]}" "https://$h:$port/"
+}
+for h in argocd keycloak grafana prometheus portal gitea; do
+  t "https://$h.${LZ_DOMAIN} trusted by the host" https_trusted "$h"
+done
+t "https://ipa.${LZ_DOMAIN} trusted by the host (FreeIPA CA)" https_trusted ipa
+t "https://bao.${LZ_DOMAIN}:${OPENBAO_PORT} trusted by the host" curl -fsS -o /dev/null "https://bao.${LZ_DOMAIN}:${OPENBAO_PORT}/v1/sys/health"
+redirects_to_https() {
+  local loc
+  loc="$(curl -sS -o /dev/null -w '%{redirect_url}' --resolve "argocd.${LZ_DOMAIN}:80:127.0.0.1" "http://argocd.${LZ_DOMAIN}/")"
+  [[ "$loc" == https://argocd.${LZ_DOMAIN}/* ]]
+}
+t "http:// redirects to https://" redirects_to_https
 
 t "Gitea OIDC source present" bash -c "docker exec --user git gitea gitea admin auth list | grep -q keycloak"
 t "OpenBao OIDC auth enabled" bao_auth_enabled oidc

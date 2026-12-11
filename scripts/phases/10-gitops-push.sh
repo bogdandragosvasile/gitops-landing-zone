@@ -51,8 +51,13 @@ push_repo() {
 }
 
 ensure_webhook() {  # ensure_webhook <repo-name>
-  local url="http://argocd.${LZ_DOMAIN}/api/webhook"
-  if grep -qF "$url" <<<"$(gitea_api GET "/repos/$GITEA_ORG/$1/hooks")"; then return 0; fi
+  local url="https://argocd.${LZ_DOMAIN}/api/webhook" hooks id
+  hooks="$(gitea_api GET "/repos/$GITEA_ORG/$1/hooks")"
+  # Drop Argo CD hooks pointing anywhere else (e.g. the pre-HTTPS http:// URL).
+  for id in $(yq -p json -r ".[] | select(.config.url | test(\"/api/webhook\$\")) | select(.config.url != \"$url\") | .id" <<<"$hooks"); do
+    gitea_api DELETE "/repos/$GITEA_ORG/$1/hooks/$id" >/dev/null && log_ok "removed stale webhook #$id on $GITEA_ORG/$1"
+  done
+  if grep -qF "$url" <<<"$hooks"; then return 0; fi
   gitea_api POST "/repos/$GITEA_ORG/$1/hooks" \
     "{\"type\":\"gitea\",\"config\":{\"url\":\"$url\",\"content_type\":\"json\"},\"events\":[\"push\"],\"active\":true}" >/dev/null
   log_ok "webhook $GITEA_ORG/$1 → ArgoCD"

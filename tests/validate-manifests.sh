@@ -75,6 +75,8 @@ crds() {  # crds <chart> <version> [helm args]
   crds metallb/metallb "$CHART_METALLB"
   crds prometheus-community/kube-prometheus-stack "$CHART_KUBE_PROMETHEUS_STACK"
   # k3s ships HelmChartConfig; minimal schema so the k3d file entry validates.
+  # k3s ships Traefik's CRDs; minimal Middleware schema (only what we use).
+  echo '{"kind":"CustomResourceDefinition","spec":{"group":"traefik.io","names":{"kind":"Middleware"},"versions":[{"name":"v1alpha1","schema":{"openAPIV3Schema":{"type":"object","properties":{"spec":{"type":"object","properties":{"redirectScheme":{"type":"object","additionalProperties":false,"properties":{"scheme":{"type":"string"},"permanent":{"type":"boolean"},"port":{"type":"string"}}}}}}}}}]}}'
   echo '{"kind":"CustomResourceDefinition","spec":{"group":"helm.cattle.io","names":{"kind":"HelmChartConfig"},"versions":[{"name":"v1","schema":{"openAPIV3Schema":{"type":"object","properties":{"spec":{"type":"object","properties":{"valuesContent":{"type":"string"},"failurePolicy":{"type":"string"}}}}}}}]}}'
 } | python3 -c 'import json,sys; print(json.dumps([json.loads(l) for l in sys.stdin if l.strip()]))' \
   | python3 "$SRC/tests/lib/crd2schema.py" "$SCHEMAS"
@@ -128,6 +130,14 @@ for app in "$WORK"/gitops/apps/*.yaml; do
     [.volumeMounts[]?.mountPath] | group_by(.) | map(select(length > 1) | .[0]) | .[] |
     $w + " " + .' "$out" 2>/dev/null | sort -u)"
   [[ -z "$dups" ]] || err "$name: duplicate volume mountPath: $dups"
+  # Every Ingress serves HTTPS with an lz-ca certificate, unless it opts out
+  # explicitly (gitops-lz/plain-http: "<reason>", e.g. Headscale).
+  notls="$(yq -N '
+    select(.kind == "Ingress") |
+    select(.metadata.annotations."gitops-lz/plain-http" == null) |
+    select((.spec.tls | length) == 0 or .metadata.annotations."cert-manager.io/cluster-issuer" != "lz-ca") |
+    .metadata.namespace + "/" + .metadata.name' "$out" 2>/dev/null | sort -u | tr '\n' ' ')"
+  [[ -z "${notls// /}" ]] || err "$name: Ingress without TLS from lz-ca: $notls"
 done
 
 # --- MetalLB address plan ---------------------------------------------------------

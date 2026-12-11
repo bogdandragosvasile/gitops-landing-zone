@@ -45,13 +45,13 @@ offline age recipient) and commit `.sops.yaml`, `config/age-recipients.txt` and
 | | Service | URL |
 |---|---|---|
 | Identity | FreeIPA (users, groups, Kerberos) | `https://ipa.lz.internal` |
-| | Keycloak (OIDC broker, LDAPS federation) | `http://keycloak.lz.internal` |
+| | Keycloak (OIDC broker, LDAPS federation) | `https://keycloak.lz.internal` |
 | Secrets | OpenBao (raft, TLS, static-seal auto-unseal) | `https://bao.lz.internal:8200` |
 | | External Secrets Operator (OpenBao → k8s) | — |
-| GitOps | Argo CD 3 (app-of-apps, SSO) | `http://argocd.lz.internal` |
-| | Gitea + Actions runner (SSO) | `http://gitea.lz.internal:3000` |
-| Observability | Prometheus, Grafana (SSO), Loki, Alloy | `http://grafana.lz.internal` |
-| Platform | k3d/k3s, MetalLB, Traefik, cert-manager (`lz-ca`), CoreDNS for `lz.internal` | `http://portal.lz.internal` |
+| GitOps | Argo CD 3 (app-of-apps, SSO) | `https://argocd.lz.internal` |
+| | Gitea + Actions runner (SSO) | `https://gitea.lz.internal` |
+| Observability | Prometheus, Grafana (SSO), Loki, Alloy | `https://grafana.lz.internal` |
+| Platform | k3d/k3s, MetalLB, Traefik, cert-manager (`lz-ca`), CoreDNS for `lz.internal` | `https://portal.lz.internal` |
 | Demo apps | Headscale, Industry 4.0 | `http://headscale.lz.internal` … |
 
 Access is driven by two FreeIPA groups: `lz-admins` (admin everywhere) and

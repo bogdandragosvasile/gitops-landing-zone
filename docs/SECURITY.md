@@ -82,9 +82,16 @@ to push if it finds one.
 * Data volumes (OpenBao raft data is encrypted by the barrier; Gitea's
   `app.ini`, the PostgreSQL data and the FreeIPA `/data` are not) rely on host
   disk encryption.
-* HTTP UIs are served over plain HTTP on `*.lz.internal`. OpenBao and the
-  LDAPS link (Keycloak → FreeIPA) are TLS. `cert-manager`'s `lz-ca` issuer can
-  add TLS to any Ingress.
+* **TLS everywhere people and OIDC flows go.** UIs use HTTPS with certificates
+  from cert-manager's `lz-ca` issuer, HTTP redirects to HTTPS, and the
+  LDAPS link (Keycloak → FreeIPA) is TLS. Argo CD, Grafana, Gitea and OpenBao
+  verify Keycloak against the landing-zone CA. Exceptions: Headscale (HTTP, for
+  phone clients) and machine-only traffic inside the Docker network
+  (Argo CD ↔ Gitea on `:3000`, in-cluster service calls).
+* **The landing-zone CA key** is in SOPS and OpenBao (`platform/pki`, readable
+  only by `lz-admin` and External Secrets for cert-manager). Anyone holding it
+  can mint certificates that the install host trusts. `./lz trust --remove`
+  withdraws that trust.
 
 ## Recovery: back up the master key
 
