@@ -119,6 +119,15 @@ for app in "$WORK"/gitops/apps/*.yaml; do
   else
     err "$name: kubeconform"; grep -v '^Summary' "$WORK/kc.out" | head -15 >&2
   fi
+  # Schema-valid but rejected by the API server: duplicate mountPath in one
+  # container (e.g. chart-provided + values-provided volume at the same path).
+  dups="$(yq -N '
+    select(.spec.template.spec.containers != null) |
+    .kind + "/" + .metadata.name as $w |
+    .spec.template.spec.containers[] |
+    [.volumeMounts[]?.mountPath] | group_by(.) | map(select(length > 1) | .[0]) | .[] |
+    $w + " " + .' "$out" 2>/dev/null | sort -u)"
+  [[ -z "$dups" ]] || err "$name: duplicate volume mountPath: $dups"
 done
 
 # --- 4. Bootstrap-only manifests + k3d -------------------------------------------

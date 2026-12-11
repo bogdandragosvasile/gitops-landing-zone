@@ -19,14 +19,10 @@ loki:
     retention_period: 168h
 singleBinary:
   replicas: 1
+  # persistence disabled → the chart mounts its own "storage" emptyDir at
+  # /var/loki (adding another mount there is rejected by the API server).
   persistence:
     enabled: false
-  extraVolumes:
-    - name: data
-      emptyDir: {}
-  extraVolumeMounts:
-    - name: data
-      mountPath: /var/loki
   resources:
     requests: {cpu: 50m, memory: 256Mi}
     limits: {memory: 768Mi}
