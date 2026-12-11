@@ -98,6 +98,9 @@ check "lz ipa runs kinit + ipa + kdestroy"  bash -c "PATH='$WORK/fakebin':\$PATH
 check "admin password reached kinit stdin"  bash -c "[[ \$(cat '$WORK/docker.stdin') == \$(./lz secrets view .freeipa.admin_password) ]]"
 check "admin password never in argv"        bash -c "! grep -qF \"\$(./lz secrets view .freeipa.admin_password)\" '$WORK/docker.argv'"
 
+echo "== k3d static node IPs"
+check "server-0 → .20, agent-1 → .24, lb → .29" bash -c 'source scripts/lib/runtime.sh; [[ $(k3d_node_static_ip k3d-gitops-lz-server-0) == 172.20.0.20 && $(k3d_node_static_ip k3d-gitops-lz-agent-1) == 172.20.0.24 && $(k3d_node_static_ip k3d-gitops-lz-serverlb) == 172.20.0.29 && -z $(k3d_node_static_ip lz-dns) ]]'
+
 echo "== systemd unit templates"
 check "user unit does not use LoadCredentialEncrypted" bash -c "! grep -q '^LoadCredentialEncrypted' systemd/gitops-lz.user.service.in"
 check "system unit loads the encrypted credential"     grep -q '^LoadCredentialEncrypted=@LZ_CRED_NAME@:' systemd/gitops-lz.system.service.in

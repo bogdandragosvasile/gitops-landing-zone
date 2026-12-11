@@ -131,11 +131,45 @@ lz_start() {
 
   if k3d_cluster_exists; then
     log_step "Starting k3d cluster ${K3D_CLUSTER_NAME}"
+    pin_k3d_node_ips
     k3d cluster start "$K3D_CLUSTER_NAME" >/dev/null
     k3d kubeconfig merge "$K3D_CLUSTER_NAME" --kubeconfig-merge-default --kubeconfig-switch-context >/dev/null
     wait_until 180 "Kubernetes nodes Ready" kubectl wait --for=condition=Ready nodes --all --timeout=5s
   fi
   log_ok "Landing zone is up."
+}
+
+# --- k3d node IPs ---------------------------------------------------------------
+# k3d nodes join the docker network with dynamic IPs. At boot docker restarts
+# them in parallel, so they can swap addresses: the API server then dials a
+# kubelet whose serving certificate names another IP (x509 errors on logs /
+# exec / attach until k3s re-registers), and a stopped node's IP can be taken
+# by another container. Pin every node to a static address outside the
+# dynamic range; k3s re-issues its certificates for the new IP on start.
+k3d_node_static_ip() {  # <container-name> → static IP (empty if not a k3d node)
+  local base="${K3D_NODE_IP_START%.*}" first="${K3D_NODE_IP_START##*.}" n="$1"
+  case "$n" in
+    *-server-[0-9]*) echo "$base.$(( first + ${n##*-} ))" ;;
+    *-agent-[0-9]*)  echo "$base.$(( first + 3 + ${n##*-} ))" ;;
+    *-serverlb)      echo "$base.$(( first + 9 ))" ;;
+  esac
+}
+
+# pin_k3d_node_ips — idempotent; returns 0 without touching anything when all
+# nodes are already pinned. Leaves the cluster STOPPED when it had to re-pin.
+pin_k3d_node_ips() {
+  local net="$DOCKER_NETWORK" n want cur todo=() t
+  while read -r n; do
+    want="$(k3d_node_static_ip "$n")"; [[ -n "$want" ]] || continue
+    cur="$(docker inspect -f "{{with index .NetworkSettings.Networks \"$net\"}}{{if .IPAMConfig}}{{.IPAMConfig.IPv4Address}}{{end}}{{end}}" "$n" 2>/dev/null)"
+    [[ "$cur" == "$want" ]] || todo+=("$n=$want")
+  done < <(docker ps -a --filter "label=k3d.cluster=${K3D_CLUSTER_NAME}" --format '{{.Names}}')
+  (( ${#todo[@]} )) || return 0
+  log_info "Pinning k3d node IPs: ${todo[*]}"
+  k3d cluster stop "$K3D_CLUSTER_NAME" >/dev/null
+  for t in "${todo[@]}"; do docker network disconnect "$net" "${t%%=*}" >/dev/null 2>&1 || true; done
+  for t in "${todo[@]}"; do docker network connect --ip "${t#*=}" "$net" "${t%%=*}"; done
+  log_ok "k3d node IPs pinned (${#todo[@]} node(s))"
 }
 
 lz_stop() {
