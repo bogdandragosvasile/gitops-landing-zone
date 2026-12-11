@@ -105,11 +105,11 @@ passwords are in `./lz secrets view .<service>`.
 Users and groups live in FreeIPA only (Keycloak's LDAP link is read-only):
 
 ```bash
-docker exec -it freeipa bash
-kinit admin
-ipa user-add alice --first=Alice --last=Doe --email=alice@lz.internal --password
-ipa group-add-member lz-developers --users=alice
+./lz ipa user-add alice --first=Alice --last=Doe --email=alice@lz.internal --random
+./lz ipa group-add-member lz-developers --users=alice
 ```
+
+`--random` prints a one-time password that must be changed at first login.
 
 Keycloak picks the change up on the next login (or the 5-minute changed-users sync).
 

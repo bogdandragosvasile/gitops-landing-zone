@@ -2,6 +2,8 @@
 
 ## The trust chain
 
+![Secrets trust chain](diagrams/secrets-flow.svg)
+
 ```
   ┌──────────────────────────── host (Linux + systemd) ────────────────────────────┐
   │                                                                                 │

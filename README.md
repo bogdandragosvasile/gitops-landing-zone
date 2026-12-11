@@ -8,12 +8,25 @@ bootstrap it starts by itself on every boot. No passwords to type, no `.env`.
 ![linux](https://img.shields.io/badge/Linux%20%2B%20systemd-required-success)
 ![stack](https://img.shields.io/badge/k3s%201.37%20%C2%B7%20Argo%20CD%203.6%20%C2%B7%20OpenBao%202.7%20%C2%B7%20FreeIPA%204.13%20%C2%B7%20Keycloak%2026.8-blue)
 
-```
-systemd-creds ─▶ age identity ─▶ secrets/*.sops.yaml ─▶ OpenBao ─▶ External Secrets ─▶ pods
-FreeIPA ─(LDAPS)─▶ Keycloak ─(OIDC, groups claim)─▶ Argo CD · Gitea · Grafana · OpenBao
-```
+![Platform architecture](docs/diagrams/architecture.svg)
 
-## Quick start
+## Quick start with an AI agent (recommended)
+
+The repository is built to be operated by an AI coding agent. Open it in
+Claude Code, Codex, Cursor, Gemini CLI or Copilot and say what you want:
+
+> *"Set up the landing zone on this machine."*
+> *"Add alice to the developers group."*
+> *"Deploy my app from ./my-app with a DATABASE_URL secret and SSO."*
+> *"Upgrade everything to the latest versions."*
+
+The agent follows [`AGENTS.md`](AGENTS.md): hard security rules, step-by-step
+playbooks for every common task, and the short list of steps that stay with
+you (sudo, backing up the master key, destructive operations). Claude Code
+loads it through [`CLAUDE.md`](CLAUDE.md), together with 7 sub-agents and 13 skills
+in `.claude/`.
+
+## Quick start by hand
 
 ```bash
 git clone https://github.com/bogdandragosvasile/gitops-landing-zone.git
@@ -57,7 +70,7 @@ macOS and Windows are no longer supported, because systemd-creds is the root of 
 ./lz bootstrap [--from NN|--only NN]   install / resume / re-run one phase (./lz phases)
 ./lz start | stop | restart | status    what the systemd unit does on boot/shutdown
 ./lz secrets view|edit|sync|recipients|export-key
-./lz bao …  |  ./lz sops …              break-glass CLIs with the keys loaded
+./lz bao … | ./lz ipa … | ./lz sops …  admin CLIs with the keys loaded (no passwords typed)
 ./lz hosts  |  ./lz service install     /etc/hosts block, systemd unit
 ./lz backup | restore <file>            age-encrypted backups
 ./lz teardown [--purge]
@@ -85,6 +98,8 @@ tests/                  secrets-flow (mocked systemd-creds), validate-manifests 
 
 | | |
 |---|---|
+| [`AGENTS.md`](AGENTS.md) | Operating guide for AI agents: rules, playbooks, human-only steps |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Diagrams: platform, trust chain, identity, boot, phases, SSO, secret delivery |
 | [`docs/MANUAL.md`](docs/MANUAL.md) | Full manual: install, sign-in, secrets, operations, upgrades (also at `portal.lz.internal/manual.html`) |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | Trust chain, threat model, master-key backup, rotation |
 | [`docs/ADD_YOUR_APP.md`](docs/ADD_YOUR_APP.md) | Deploy an application with secrets + SSO |

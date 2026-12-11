@@ -35,6 +35,7 @@ Secrets  (systemd-creds → age → SOPS → OpenBao → External Secrets)
   secrets recipients                  Re-encrypt secrets for config/age-recipients.txt
   secrets export-key                  Print the age identity for an OFFLINE backup
   bao [args...]                       OpenBao CLI with the root token (break-glass)
+  ipa [args...]                       FreeIPA CLI as admin (e.g. ipa user-add, group-add-member)
   sops [args...]                      sops with the master key loaded
 
 Host
@@ -105,6 +106,19 @@ EOF
       lz_age_identity ;;
     *) usage; exit 1 ;;
   esac
+}
+
+# ./lz ipa <args> — FreeIPA CLI as admin. The password goes to kinit on stdin;
+# the ticket lives in a private per-call ccache that is destroyed afterwards.
+cmd_ipa() {
+  [[ $# -gt 0 ]] || die "usage: ./lz ipa <ipa sub-command> [args]  (e.g. ./lz ipa user-find)"
+  local cc="FILE:/tmp/krb5cc_lz_$$" rc=0
+  secret_get .freeipa.admin_password \
+    | docker exec -i -e KRB5CCNAME="$cc" freeipa kinit admin >/dev/null \
+    || die "kinit admin failed — is FreeIPA up? (./lz status)"
+  docker exec -e KRB5CCNAME="$cc" freeipa ipa "$@" || rc=$?
+  docker exec -e KRB5CCNAME="$cc" freeipa kdestroy >/dev/null 2>&1 || true
+  return "$rc"
 }
 
 cmd_hosts() {
@@ -208,6 +222,7 @@ main() {
     doctor)     bash "$LZ_ROOT/scripts/doctor.sh" ;;
     secrets)    cmd_secrets "$@" ;;
     bao)        bao "$@" ;;
+    ipa)        cmd_ipa "$@" ;;
     sops)       lz_load_identity; SOPS_AGE_KEY="$_LZ_AGE_IDENTITY" sops "$@" ;;
     hosts)      cmd_hosts ;;
     service)    cmd_service "$@" ;;

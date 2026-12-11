@@ -61,6 +61,12 @@ Bootstrap fresh and move your applications over (see `docs/ADD_YOUR_APP.md`).
   schemas), shellcheck, gitleaks. Renovate config for `config/versions.env`.
 - Headscale split DNS for `lz.internal`; identity agent + `/sops-secret` and
   `/openbao-kv` skills in the agent federation.
+- **Agent-first operation**: `AGENTS.md` (cross-tool operating guide: hard rules,
+  human-only steps, playbooks for install, users, apps, secrets, SSO, rotation,
+  upgrades, migration) and `CLAUDE.md`, which imports it.
+- `./lz ipa …`: FreeIPA CLI as admin, with the password passed to `kinit` over stdin.
+- `docs/ARCHITECTURE.md` with SVG diagrams (platform, trust chain, identity) and
+  Mermaid diagrams (boot, bootstrap phases, SSO login, secret delivery, agent workflow).
 
 ### Changed
 - Domain `*.local` → `*.lz.internal` (`.local` is mDNS and rejected by FreeIPA).

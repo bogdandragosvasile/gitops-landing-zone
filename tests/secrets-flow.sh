@@ -84,6 +84,20 @@ SOPS_EXPR='[del(.sops) | .. | select(tag == "!!str") | select(test("^ENC\\[") | 
 check "encrypted file passes"             yq -e "$SOPS_EXPR" secrets/platform.sops.yaml
 check "plaintext file fails"              bash -c "! (./lz secrets view | yq -e '$SOPS_EXPR')"
 
+echo "== ./lz ipa (password via stdin only)"
+mkdir -p "$WORK/fakebin"
+cat > "$WORK/fakebin/docker" <<'MOCK'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$MOCK_DOCKER_ARGV"
+[[ " $* " == *" kinit admin"* ]] && cat > "$MOCK_DOCKER_STDIN"
+exit 0
+MOCK
+chmod +x "$WORK/fakebin/docker"
+export MOCK_DOCKER_ARGV="$WORK/docker.argv" MOCK_DOCKER_STDIN="$WORK/docker.stdin"
+check "lz ipa runs kinit + ipa + kdestroy"  bash -c "PATH='$WORK/fakebin':\$PATH ./lz ipa user-find && grep -q 'freeipa kinit admin' '$WORK/docker.argv' && grep -q 'freeipa ipa user-find' '$WORK/docker.argv' && grep -q kdestroy '$WORK/docker.argv'"
+check "admin password reached kinit stdin"  bash -c "[[ \$(cat '$WORK/docker.stdin') == \$(./lz secrets view .freeipa.admin_password) ]]"
+check "admin password never in argv"        bash -c "! grep -qF \"\$(./lz secrets view .freeipa.admin_password)\" '$WORK/docker.argv'"
+
 echo "== runtime rendering"
 bash -c 'source scripts/lib/runtime.sh; render_dns_config; render_openbao_config; render_runtime_secrets' \
   >"$WORK/render.log" 2>&1 || { cat "$WORK/render.log"; bad "render"; }

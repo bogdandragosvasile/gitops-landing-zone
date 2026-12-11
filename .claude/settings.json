@@ -41,7 +41,8 @@
       "Bash(yq *)",
       "Bash(tests/*)",
       "Bash(shellcheck *)",
-      "Bash(kubeconform *)"
+      "Bash(kubeconform *)",
+      "Bash(./lz ipa *)"
     ],
     "deny": [
       "Bash(rm -rf /)",

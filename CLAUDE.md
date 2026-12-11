@@ -1,58 +1,54 @@
-# GitOps Landing Zone — agent guide
+# CLAUDE.md
 
-Local GitOps platform for **Linux + systemd**. Entry point: `./lz` (see `./lz help`).
-Read `docs/SECURITY.md` before touching anything secret-related.
+@AGENTS.md
 
-## Architecture
+`AGENTS.md` (imported above) is the operating guide for every AI agent in
+this repo. Its hard rules, human-only steps, playbooks and gotchas apply to
+you in full. This file adds only what is specific to **Claude Code**.
 
-```
-compose (docker network ${DOCKER_NETWORK} 172.20.0.0/24)     k3d cluster (k3s)
-  lz-dns   172.20.0.2  authoritative lz.internal            Traefik → MetalLB 172.20.0.200
-  gitea    172.20.0.10 (+ postgres, act_runner)             Argo CD (app-of-apps, self-managed)
-  openbao  172.20.0.11 raft, TLS, static seal               External Secrets → ClusterSecretStore openbao
-  freeipa  172.20.0.12 users/groups/Kerberos                Keycloak (+postgres, realm-as-code)
-                                                            kube-prometheus-stack, Loki, Alloy
-                                                            cert-manager (lz-ca), MetalLB, portal, demo apps
-```
+## Sub-agents (`.claude/agents/`)
 
-Secrets: `systemd-creds → age → secrets/*.sops.yaml → OpenBao → ESO → pods`.
-Identity: `FreeIPA → (LDAPS) → Keycloak → (OIDC, groups claim) → Argo CD / Gitea / Grafana / OpenBao`.
+| Agent | Model | Use it for |
+|---|---|---|
+| `orchestrator` | opus | Multi-domain work: dispatches the others in phase order, runs `/cluster-health` |
+| `platform-infra` → `cluster-lifecycle`, `gitea-argocd` | opus → sonnet | compose, k3d, MetalLB, images, systemd unit / Gitea, ESO + Argo CD bootstrap, render + push |
+| `security` | opus | systemd-creds, SOPS/age, OpenBao, ExternalSecrets, cert-manager, NetworkPolicies |
+| `identity` | sonnet | FreeIPA users/groups, Keycloak realm, OIDC clients, SSO wiring |
+| `observability` | sonnet | Prometheus, Grafana, Loki, Alloy, dashboards, alerts |
 
-## Agent federation
+Delegate a task to the agent that owns the paths it touches (ownership is
+listed in each agent file). Cross-domain tasks go to `orchestrator`. Agents
+coordinate through `.claude/team-state.json` (gitignored) with the flags
+`cluster_ready`, `openbao_ready`, `argocd_ready`, `keycloak_ready` and `monitoring_ready`.
 
-```
-orchestrator (depth 0)
-├── platform-infra (1)
-│   ├── cluster-lifecycle (2) — network, compose, k3d, metallb, images, systemd unit
-│   └── gitea-argocd (2)      — gitea, ESO/argocd bootstrap, render+push, app-of-apps
-├── security (1)              — systemd-creds, sops/age, openbao, ESO, cert-manager, netpol
-├── identity (1)              — freeipa, keycloak realm, SSO wiring
-└── observability (1)         — prometheus, grafana, loki, alloy
-```
+## Skills (slash commands, `.claude/skills/`)
 
-Agents coordinate through `.claude/team-state.json` (flags: `cluster_ready`,
-`openbao_ready`, `argocd_ready`, `keycloak_ready`, `monitoring_ready`).
+| Skill | When |
+|---|---|
+| `/bootstrap-phase NN` | run or repair one phase |
+| `/cluster-health` | full verification (phase 14 + diagnostics) |
+| `/sops-secret` | inspect structure / edit / sync platform secrets |
+| `/openbao-kv <app> <key>` | application secret + ExternalSecret |
+| `/kubectl-status <ns>`, `/argocd-sync <app>` | workload state, sync and wait |
+| `/helm-validate`, `/kustomize-build` | render + kubeconform before pushing |
+| `/docker-build-import <img> <dir>` | single-arch build + import into k3d |
+| `/gitea-api`, `/keycloak-admin` | REST calls with credentials passed safely |
+| `/grafana-dashboard`, `/netpol-test` | dashboards as code, connectivity checks |
 
-## Skills
+## Permissions (`.claude/settings.json`)
 
-`/bootstrap-phase` `/sops-secret` `/openbao-kv` `/cluster-health` `/kubectl-status`
-`/argocd-sync` `/docker-build-import` `/helm-validate` `/gitea-api` `/keycloak-admin`
-`/kustomize-build` `/grafana-dashboard` `/netpol-test`
+Routine commands (`./lz status|phases|doctor|bootstrap|start|stop|secrets sync|bao|ipa`,
+`kubectl`, `helm`, `tests/*`, `shellcheck`) are pre-allowed. These are
+**denied**, and you should not try to work around them: `./lz secrets export-key`,
+`./lz teardown`, `systemd-creds decrypt`, `docker compose down -v`,
+`k3d cluster delete`, and reading `/run/*/gitops-lz/secrets/*`. When a task
+needs one of them, hand it to the human (AGENTS.md section 4).
 
-## Hard rules
+## Working style
 
-1. **Never print, log, commit or paste a decrypted secret.** Use `./lz secrets view` only when the user explicitly asks for a value.
-2. **Never run `./lz secrets export-key`** (human-only, offline backup) or `./lz teardown --purge`.
-3. **No `kind: Secret` in git**: use an `ExternalSecret` that reads from OpenBao.
-4. **Templates get non-secret variables only** (`LZ_TEMPLATE_VARS` in `scripts/lib/common.sh`). Phase 10 canary-scans rendered output against every SOPS value.
-5. **Versions live in `config/versions.env` only.** Applications reference `${CHART_*}`.
-6. Users and groups are created in **FreeIPA**; the Keycloak LDAP provider is read-only. Realm changes go in `gitops-repo/manifests/keycloak-config/realm.yaml`.
-7. Run `tests/secrets-flow.sh` and `tests/validate-manifests.sh` before proposing changes.
-
-## Key invariants
-
-- Container secret files exist only in tmpfs (`$LZ_RUNTIME_DIR/secrets`); `lz stop` wipes them.
-- k3s re-applies `coredns-custom` and the Traefik `HelmChartConfig` on every start, so there's nothing to re-patch after a restart.
-- k3d's image importer breaks on multi-arch: build single-arch, `ctr import` (`scripts/lib/images.sh`); `imagePullPolicy: Never`.
-- Argo CD can cache stale revisions: `kubectl -n argocd rollout restart deploy/argocd-repo-server`.
-- FreeIPA upgrades only within the same OS major (`almalinux-10-*`).
+- Long-running commands (`./lz bootstrap`, phase 05) belong in the background
+  with output streamed. Don't poll in a tight loop.
+- Before committing, run the test block in AGENTS.md section 7, and include
+  the pass counts in your summary.
+- Use plan mode for anything that changes the trust chain (`scripts/lib/creds.sh`,
+  `bao.sh`, `pki.sh`, `compose/openbao/`, the systemd units) and get the human's OK first.

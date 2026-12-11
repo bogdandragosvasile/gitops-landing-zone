@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 870" width="1280" height="870" font-family="ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace">
+  <title>GitOps Landing Zone v2 — platform architecture</title>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#cbd5e1"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#fb7185"/></marker>
+    <marker id="av" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a78bfa"/></marker>
+  </defs>
+  <rect width="1280" height="870" fill="#020617"/>
+  <rect width="1280" height="870" fill="url(#grid)"/>
+  <circle cx="34" cy="34" r="5" fill="#22d3ee"/>
+  <text x="48" y="39" fill="#f1f5f9" font-size="17" font-weight="700">GitOps Landing Zone v2 — platform architecture</text>
+  <text x="48" y="57" fill="#94a3b8" font-size="11">Linux + systemd host · docker compose services + k3d cluster on one bridge network · everything starts unattended on boot</text>
+  <rect x="20" y="72" width="1240" height="742" rx="12" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="8,4"/>
+  <text x="34" y="90" fill="#fbbf24" font-size="11" font-weight="700">HOST · Linux + systemd</text>
+  <path d="M 280 137 L 306 137" fill="none" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#ar)"/>
+  <path d="M 540 137 L 566 137" fill="none" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#ar)"/>
+  <path d="M 826 137 L 804 137" fill="none" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#ar)"/>
+  <path d="M 600 169 L 600 196 L 70 196 L 70 505 L 78 505" fill="none" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#ar)"/>
+  <text x="300" y="191" fill="#fb7185" font-size="9.5" text-anchor="middle" paint-order="stroke" stroke="#020617" stroke-width="3">seal key + TLS key (tmpfs bind mounts)</text>
+  <path d="M 1150 169 L 1150 204 L 680 204 L 680 283" fill="none" stroke="#cbd5e1" stroke-width="1.4" marker-end="url(#a)"/>
+  <text x="920" y="199" fill="#cbd5e1" font-size="9.5" text-anchor="middle" paint-order="stroke" stroke="#020617" stroke-width="3">http(s)://*.lz.internal → 127.0.0.1 / 172.20.0.200</text>
+  <path d="M 442 405 L 518 405" fill="none" stroke="#cbd5e1" stroke-width="1.4" marker-end="url(#a)"/>
+  <text x="480" y="399" fill="#cbd5e1" font-size="9.5" text-anchor="middle" paint-order="stroke" stroke="#020617" stroke-width="3">git</text>
+  <path d="M 865 445 L 865 460 L 470 460 L 470 525 L 442 525" fill="none" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#ar)"/>
+  <text x="700" y="456" fill="#fb7185" font-size="9.5" text-anchor="middle" paint-order="stroke" stroke="#020617" stroke-width="3">k8s auth · read kv</text>
+  <path d="M 518 510 L 490 510 L 490 605 L 442 605" fill="none" stroke="#a78bfa" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#av)"/>
+  <text x="497" y="560" fill="#a78bfa" font-size="9.5" text-anchor="start" paint-order="stroke" stroke="#020617" stroke-width="3">LDAPS</text>
+  <path d="M 1030 345 L 1030 360 L 480 360 L 480 315 L 442 315" fill="none" stroke="#cbd5e1" stroke-width="1.4" marker-end="url(#a)"/>
+  <text x="760" y="356" fill="#cbd5e1" font-size="9.5" text-anchor="middle" paint-order="stroke" stroke="#020617" stroke-width="3">forward lz.internal</text>
+  <rect x="50" y="105" width="230" height="64" rx="6" fill="#0f172a"/>
+  <rect x="50" y="105" width="230" height="64" rx="6" fill="rgba(136,19,55,0.55)" stroke="#fb7185" stroke-width="1.5"/>
+  <text x="165.0" y="126.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">systemd-creds</text>
+  <text x="165.0" y="141.0" fill="#cbd5e1" font-size="10" text-anchor="middle">gitops-lz-age · TPM2 / host key</text>
+  <text x="165.0" y="156.0" fill="#cbd5e1" font-size="10" text-anchor="middle">post-quantum age identity</text>
+  <rect x="310" y="105" width="230" height="64" rx="6" fill="#0f172a"/>
+  <rect x="310" y="105" width="230" height="64" rx="6" fill="rgba(6,78,59,0.55)" stroke="#34d399" stroke-width="1.5"/>
+  <text x="425.0" y="126.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">gitops-lz.service</text>
+  <text x="425.0" y="141.0" fill="#cbd5e1" font-size="10" text-anchor="middle">LoadCredentialEncrypted=</text>
+  <text x="425.0" y="156.0" fill="#cbd5e1" font-size="10" text-anchor="middle">runs ./lz start on boot</text>
+  <rect x="570" y="105" width="230" height="64" rx="6" fill="#0f172a"/>
+  <rect x="570" y="105" width="230" height="64" rx="6" fill="rgba(136,19,55,0.55)" stroke="#fb7185" stroke-width="1.5"/>
+  <text x="685.0" y="126.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">RuntimeDirectory (tmpfs)</text>
+  <text x="685.0" y="141.0" fill="#cbd5e1" font-size="10" text-anchor="middle">0700 · wiped on stop</text>
+  <text x="685.0" y="156.0" fill="#cbd5e1" font-size="10" text-anchor="middle">seal key · TLS key · DB pw</text>
+  <rect x="830" y="105" width="200" height="64" rx="6" fill="#0f172a"/>
+  <rect x="830" y="105" width="200" height="64" rx="6" fill="rgba(30,41,59,0.7)" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="930.0" y="126.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">secrets/*.sops.yaml</text>
+  <text x="930.0" y="141.0" fill="#cbd5e1" font-size="10" text-anchor="middle">SOPS + age · in git</text>
+  <text x="930.0" y="156.0" fill="#cbd5e1" font-size="10" text-anchor="middle">decrypted in memory</text>
+  <rect x="1060" y="105" width="180" height="64" rx="6" fill="#0f172a"/>
+  <rect x="1060" y="105" width="180" height="64" rx="6" fill="rgba(30,41,59,0.7)" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="1150.0" y="133.5" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">You + AI agent</text>
+  <text x="1150.0" y="148.5" fill="#cbd5e1" font-size="10" text-anchor="middle">browser · ./lz · SSO</text>
+  <rect x="40" y="222" width="1200" height="572" rx="12" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4,4"/>
+  <text x="90" y="240" fill="#94a3b8" font-size="11" font-weight="700">docker network "gitops" · 172.20.0.0/24 (dynamic range .64/26)</text>
+  <rect x="60" y="250" width="400" height="520" rx="12" fill="none" stroke="#34d399" stroke-width="1.2" stroke-dasharray="8,4"/>
+  <text x="88" y="268" fill="#34d399" font-size="11" font-weight="700">docker compose</text>
+  <rect x="80" y="285" width="360" height="60" rx="6" fill="#0f172a"/>
+  <rect x="80" y="285" width="360" height="60" rx="6" fill="rgba(6,78,59,0.55)" stroke="#34d399" stroke-width="1.5"/>
+  <text x="260.0" y="311.5" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">lz-dns · CoreDNS 1.15</text>
+  <text x="260.0" y="326.5" fill="#cbd5e1" font-size="10" text-anchor="middle">172.20.0.2 · authoritative lz.internal</text>
+  <rect x="80" y="365" width="360" height="80" rx="6" fill="#0f172a"/>
+  <rect x="80" y="365" width="360" height="80" rx="6" fill="rgba(6,78,59,0.55)" stroke="#34d399" stroke-width="1.5"/>
+  <text x="260.0" y="394.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">Gitea 28.4 + act_runner 0.6</text>
+  <text x="260.0" y="409.0" fill="#cbd5e1" font-size="10" text-anchor="middle">172.20.0.10 · git · packages · Actions</text>
+  <text x="260.0" y="424.0" fill="#cbd5e1" font-size="10" text-anchor="middle">PostgreSQL 19 (gitea-db)</text>
+  <rect x="80" y="465" width="360" height="80" rx="6" fill="#0f172a"/>
+  <rect x="80" y="465" width="360" height="80" rx="6" fill="rgba(136,19,55,0.55)" stroke="#fb7185" stroke-width="1.5"/>
+  <text x="260.0" y="494.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">OpenBao 2.7</text>
+  <text x="260.0" y="509.0" fill="#cbd5e1" font-size="10" text-anchor="middle">172.20.0.11 · raft · TLS 1.3 · static seal</text>
+  <text x="260.0" y="524.0" fill="#cbd5e1" font-size="10" text-anchor="middle">kv-v2 secret/ · audit · OIDC + k8s auth</text>
+  <rect x="80" y="565" width="360" height="80" rx="6" fill="#0f172a"/>
+  <rect x="80" y="565" width="360" height="80" rx="6" fill="rgba(76,29,149,0.55)" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="260.0" y="594.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">FreeIPA 4.13 (AlmaLinux 10)</text>
+  <text x="260.0" y="609.0" fill="#cbd5e1" font-size="10" text-anchor="middle">172.20.0.12 · LDAP · Kerberos · CA</text>
+  <text x="260.0" y="624.0" fill="#cbd5e1" font-size="10" text-anchor="middle">groups: lz-admins · lz-developers</text>
+  <rect x="80" y="665" width="360" height="80" rx="6" fill="#0f172a"/>
+  <rect x="80" y="665" width="360" height="80" rx="6" fill="rgba(30,41,59,0.7)" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="260.0" y="694.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">Host ports → 127.0.0.1</text>
+  <text x="260.0" y="709.0" fill="#cbd5e1" font-size="10" text-anchor="middle">gitea :3000 · ssh :2222 · bao :8200</text>
+  <text x="260.0" y="724.0" fill="#cbd5e1" font-size="10" text-anchor="middle">ingress :80/:443 (k3d load balancer)</text>
+  <rect x="500" y="250" width="720" height="520" rx="12" fill="none" stroke="#22d3ee" stroke-width="1.2" stroke-dasharray="8,4"/>
+  <text x="514" y="268" fill="#22d3ee" font-size="11" font-weight="700">k3d cluster · k3s v1.37 · 1 server + 2 agents</text>
+  <rect x="520" y="285" width="320" height="60" rx="6" fill="#0f172a"/>
+  <rect x="520" y="285" width="320" height="60" rx="6" fill="rgba(8,51,68,0.55)" stroke="#22d3ee" stroke-width="1.5"/>
+  <text x="680.0" y="311.5" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">Traefik  ←  MetalLB</text>
+  <text x="680.0" y="326.5" fill="#cbd5e1" font-size="10" text-anchor="middle">LoadBalancer 172.20.0.200 · *.lz.internal</text>
+  <rect x="860" y="285" width="340" height="60" rx="6" fill="#0f172a"/>
+  <rect x="860" y="285" width="340" height="60" rx="6" fill="rgba(6,78,59,0.55)" stroke="#34d399" stroke-width="1.5"/>
+  <text x="1030.0" y="311.5" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">CoreDNS + coredns-custom</text>
+  <text x="1030.0" y="326.5" fill="#cbd5e1" font-size="10" text-anchor="middle">k3s manifest · survives restarts</text>
+  <rect x="520" y="375" width="220" height="70" rx="6" fill="#0f172a"/>
+  <rect x="520" y="375" width="220" height="70" rx="6" fill="rgba(6,78,59,0.55)" stroke="#34d399" stroke-width="1.5"/>
+  <text x="630.0" y="399.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">Argo CD 3.6</text>
+  <text x="630.0" y="414.0" fill="#cbd5e1" font-size="10" text-anchor="middle">app-of-apps · SSO</text>
+  <text x="630.0" y="429.0" fill="#cbd5e1" font-size="10" text-anchor="middle">self-managed</text>
+  <rect x="760" y="375" width="210" height="70" rx="6" fill="#0f172a"/>
+  <rect x="760" y="375" width="210" height="70" rx="6" fill="rgba(136,19,55,0.55)" stroke="#fb7185" stroke-width="1.5"/>
+  <text x="865.0" y="399.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">External Secrets 2.15</text>
+  <text x="865.0" y="414.0" fill="#cbd5e1" font-size="10" text-anchor="middle">ClusterSecretStore</text>
+  <text x="865.0" y="429.0" fill="#cbd5e1" font-size="10" text-anchor="middle">"openbao"</text>
+  <rect x="990" y="375" width="210" height="70" rx="6" fill="#0f172a"/>
+  <rect x="990" y="375" width="210" height="70" rx="6" fill="rgba(136,19,55,0.55)" stroke="#fb7185" stroke-width="1.5"/>
+  <text x="1095.0" y="399.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">cert-manager 1.21</text>
+  <text x="1095.0" y="414.0" fill="#cbd5e1" font-size="10" text-anchor="middle">ClusterIssuer lz-ca</text>
+  <text x="1095.0" y="429.0" fill="#cbd5e1" font-size="10" text-anchor="middle">landing-zone CA</text>
+  <rect x="520" y="475" width="330" height="70" rx="6" fill="#0f172a"/>
+  <rect x="520" y="475" width="330" height="70" rx="6" fill="rgba(76,29,149,0.55)" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="685.0" y="499.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">Keycloak 26.8</text>
+  <text x="685.0" y="514.0" fill="#cbd5e1" font-size="10" text-anchor="middle">realm lz · LDAPS federation</text>
+  <text x="685.0" y="529.0" fill="#cbd5e1" font-size="10" text-anchor="middle">OIDC + groups claim</text>
+  <rect x="870" y="475" width="330" height="70" rx="6" fill="#0f172a"/>
+  <rect x="870" y="475" width="330" height="70" rx="6" fill="rgba(76,29,149,0.55)" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="1035.0" y="499.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">keycloak-postgres + config-cli</text>
+  <text x="1035.0" y="514.0" fill="#cbd5e1" font-size="10" text-anchor="middle">realm-as-code (realm.yaml)</text>
+  <text x="1035.0" y="529.0" fill="#cbd5e1" font-size="10" text-anchor="middle">clients: argocd gitea grafana openbao</text>
+  <rect x="520" y="575" width="330" height="70" rx="6" fill="#0f172a"/>
+  <rect x="520" y="575" width="330" height="70" rx="6" fill="rgba(6,78,59,0.55)" stroke="#34d399" stroke-width="1.5"/>
+  <text x="685.0" y="599.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">Prometheus · Grafana</text>
+  <text x="685.0" y="614.0" fill="#cbd5e1" font-size="10" text-anchor="middle">kube-prometheus-stack 96</text>
+  <text x="685.0" y="629.0" fill="#cbd5e1" font-size="10" text-anchor="middle">Grafana SSO · alerts · dashboards</text>
+  <rect x="870" y="575" width="330" height="70" rx="6" fill="#0f172a"/>
+  <rect x="870" y="575" width="330" height="70" rx="6" fill="rgba(6,78,59,0.55)" stroke="#34d399" stroke-width="1.5"/>
+  <text x="1035.0" y="599.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">Loki 3.7 · Alloy 1.16</text>
+  <text x="1035.0" y="614.0" fill="#cbd5e1" font-size="10" text-anchor="middle">pod logs via the k8s API</text>
+  <text x="1035.0" y="629.0" fill="#cbd5e1" font-size="10" text-anchor="middle">(Promtail is EOL)</text>
+  <rect x="520" y="675" width="680" height="70" rx="6" fill="#0f172a"/>
+  <rect x="520" y="675" width="680" height="70" rx="6" fill="rgba(8,51,68,0.55)" stroke="#22d3ee" stroke-width="1.5"/>
+  <text x="860.0" y="699.0" fill="#f8fafc" font-size="12.5" font-weight="700" text-anchor="middle">portal · headscale · industry40 · your apps</text>
+  <text x="860.0" y="714.0" fill="#cbd5e1" font-size="10" text-anchor="middle">synced by Argo CD from Gitea · secrets via ExternalSecret → Secret</text>
+  <text x="860.0" y="729.0" fill="#cbd5e1" font-size="10" text-anchor="middle">NetworkPolicies: default-deny ingress + allowlists</text>
+  <rect x="40" y="834" width="14" height="11" rx="2" fill="rgba(136,19,55,0.55)" stroke="#fb7185"/>
+  <text x="60" y="843.5" fill="#94a3b8" font-size="10">secrets / trust</text>
+  <rect x="180.5" y="834" width="14" height="11" rx="2" fill="rgba(76,29,149,0.55)" stroke="#a78bfa"/>
+  <text x="200.5" y="843.5" fill="#94a3b8" font-size="10">identity</text>
+  <rect x="276.9" y="834" width="14" height="11" rx="2" fill="rgba(6,78,59,0.55)" stroke="#34d399"/>
+  <text x="296.9" y="843.5" fill="#94a3b8" font-size="10">platform service</text>
+  <rect x="423.7" y="834" width="14" height="11" rx="2" fill="rgba(8,51,68,0.55)" stroke="#22d3ee"/>
+  <text x="443.7" y="843.5" fill="#94a3b8" font-size="10">ingress / apps</text>
+  <rect x="557.9" y="834" width="14" height="11" rx="2" fill="rgba(30,41,59,0.7)" stroke="#94a3b8"/>
+  <text x="577.9" y="843.5" fill="#94a3b8" font-size="10">host / external</text>
+  <text x="1240" y="844" fill="#64748b" font-size="9.5" text-anchor="end">dashed rose = secret material · dashed violet = LDAPS · solid = traffic</text>
+</svg>
