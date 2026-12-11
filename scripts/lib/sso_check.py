@@ -23,7 +23,7 @@ APPS = {
     # app: (start path, check path, success test → (ok, detail))
     "grafana": ("/login/generic_oauth", "/api/user/orgs",
                 lambda b, u: (bool(json.loads(b)), "org roles: " + ",".join(o["role"] for o in json.loads(b)))),
-    "argocd": ("/auth/login?return_url=%2F", "/api/v1/session/userinfo",
+    "argocd": ("/auth/login?return_url={base}%2F", "/api/v1/session/userinfo",  # must be absolute
                lambda b, u: (json.loads(b).get("loggedIn") is True and json.loads(b).get("username") == u,
                              "groups: " + ",".join(json.loads(b).get("groups") or []))),
     "gitea": ("/user/oauth2/keycloak", "/",
@@ -41,6 +41,7 @@ def main() -> int:
         urllib.request.HTTPCookieProcessor(jar),
         urllib.request.HTTPSHandler(context=ssl.create_default_context()))
     try:
+        start = start.replace("{base}", urllib.parse.quote(base, safe=""))
         page = opener.open(base + start, timeout=30).read().decode()
         form = re.search(r'<form[^>]+id="kc-form-login"[^>]+action="([^"]+)"', page)
         if not form:

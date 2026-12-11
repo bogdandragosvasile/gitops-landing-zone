@@ -101,7 +101,8 @@ f, mode, pdir, *paths = sys.argv[1:]
 doc = json.load(open(f)) if os.path.exists(f) else {}
 pol = doc.setdefault("policies", {})
 certs = pol.setdefault("Certificates", {})
-keep = [p for p in certs.get("Install", []) if not (p.startswith(pdir + "/gitops-lz-") and p.endswith(".crt"))]
+# Drop every landing-zone entry (also ones from older installs elsewhere).
+keep = [p for p in certs.get("Install", []) if not (os.path.basename(p).startswith("gitops-lz") and p.endswith(".crt"))]
 certs["Install"] = keep + (paths if mode == "install" else [])
 if not certs["Install"]:
     certs.pop("Install")
