@@ -269,6 +269,13 @@ and every ExternalSecret. **Identity** owns FreeIPA and Keycloak.
 - `bao read -format=json` wraps results in `.data`, so `sys/auth` and
   `sys/mounts` lookups need `.data."<path>/"`.
 - age ≥ 1.4 generates post-quantum identities (`AGE-SECRET-KEY-PQ-1…`). Match both forms.
+- After adding a user to the `docker` group, a systemd **user manager** that is
+  already running keeps its old groups. `sudo systemctl restart user@$(id -u)`
+  (or reboot) before running `./lz` from `systemd-run --user` or the unit.
+- Running the bootstrap over SSH: enable linger first
+  (`sudo loginctl enable-linger $USER`), so `/run/user/<uid>` (the tmpfs with the
+  runtime secrets) survives the end of the session. Launch with
+  `systemd-run --user --unit=lz-bootstrap …` so a dropped connection doesn't kill it.
 
 ## 10. Reporting back to the human
 

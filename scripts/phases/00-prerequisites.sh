@@ -51,7 +51,9 @@ fetch_verified() {
   curl -fsSL --retry 3 -o "$tmp" "$url" || { rm -f "$tmp"; die "Download failed: $url"; }
   if [[ -n "$sum_url" ]]; then
     if [[ -n "$name" ]]; then
-      want="$(curl -fsSL --retry 3 "$sum_url" | awk -v n="$name" '$2 == n || $2 == "*"n || $2 == "./"n {print $1; exit}')"
+      # Match on the basename: checksum files list "name", "*name", "./name"
+      # or a build path such as "_dist/name" (k3d).
+      want="$(curl -fsSL --retry 3 "$sum_url" | awk -v n="$name" '{f=$2; sub(/^\*/, "", f); sub(/^.*\//, "", f)} f == n {print $1; exit}')"
     else
       want="$(curl -fsSL --retry 3 "$sum_url" | awk '{print $1; exit}')"
     fi
@@ -116,8 +118,17 @@ install_argocd() {
 
 install_yq() {
   have_version yq "$YQ_VERSION" --version && return 0
-  fetch_verified "https://github.com/mikefarah/yq/releases/download/$YQ_VERSION/yq_linux_$ARCH" "$BIN/yq"
-  chmod +x "$BIN/yq"
+  # yq publishes one line per file with many hashes; checksums_hashes_order
+  # says which column is SHA-256.
+  local base="https://github.com/mikefarah/yq/releases/download/$YQ_VERSION" idx want got tmp
+  idx="$(curl -fsSL --retry 3 "$base/checksums_hashes_order" | grep -nx 'SHA-256' | cut -d: -f1)"
+  [[ -n "$idx" ]] || die "yq: SHA-256 not listed in checksums_hashes_order"
+  want="$(curl -fsSL --retry 3 "$base/checksums" | awk -v n="yq_linux_$ARCH" -v i="$idx" '$1 == n {print $(i+1); exit}')"
+  tmp="$(mktemp)"
+  curl -fsSL --retry 3 -o "$tmp" "$base/yq_linux_$ARCH" || { rm -f "$tmp"; die "Download failed: yq"; }
+  got="$(sha256sum "$tmp" | awk '{print $1}')"
+  [[ -n "$want" && "$want" == "$got" ]] || { rm -f "$tmp"; die "Checksum mismatch for yq_linux_$ARCH"; }
+  install -m 0755 "$tmp" "$BIN/yq"; rm -f "$tmp"
 }
 
 for t in k3d kubectl helm sops age argocd yq; do
