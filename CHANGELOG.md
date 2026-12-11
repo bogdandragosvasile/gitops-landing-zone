@@ -11,6 +11,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.1] — 2026-12-11
+
+First live bootstrap on real hardware (Debian 13, systemd 257, Docker 29.10,
+16 vCPU / 31 GiB), including three reboots. v2.0.0 did not complete a bootstrap;
+this release does: all 17 end-to-end checks pass, and the platform comes back
+unattended after a reboot (unit active ~35 s after boot, OpenBao auto-unsealed).
+
+### Fixed
+- **Phase 00**: checksum lookup matches by basename (k3d lists `_dist/k3d-linux-amd64`);
+  **yq is now checksum-verified** (it was downloaded unverified).
+- **FreeIPA**: `--skip-mem-check`. With `cgroup: host`, IPA's RAM probe can't read
+  `memory.max` and the install restart-looped ("Unable to determine the amount of available RAM").
+- **FreeIPA**: the SOPS-managed accounts `lzadmin`/`dev` join `lz-managed`, a group with a
+  long-lifetime password policy. IPA 4.13 rejects an expiry beyond the policy max life.
+- **DNS**: explicit `lz.internal` records are `template` blocks (with `fallthrough`)
+  imported ahead of the wildcard. CoreDNS runs `template` before `hosts`, so
+  `bao.lz.internal` resolved to the ingress and External Secrets could not reach OpenBao.
+- **MetalLB**: the ingress IP has its own pool (`lz-ingress`, never auto-assigned).
+  Headscale's STUN service grabbed `.200` first, so Traefik had no address and every
+  Ingress stayed Progressing. The auto-assign pool is now `.201–.220`.
+- **Loki**: removed a duplicate `/var/loki` mount (the chart already mounts it).
+- **Keycloak**: the LDAP attribute mappers (username, names, email) are declared.
+  keycloak-config-cli had removed Keycloak's defaults, so every FreeIPA user failed
+  import with "null username".
+- **systemd (user scope)**: the user unit no longer uses `LoadCredentialEncrypted=`. In a
+  per-user manager it needs the root-only host key and failed at boot
+  (`243/CREDENTIALS`). `lz start` decrypts with `systemd-creds --user`.
+- **k3d**: nodes get **static IPs** (`K3D_NODE_IP_START`, outside the dynamic range).
+  Docker restarted them in random order at boot, so they swapped IPs and kubelet
+  certificates stopped matching until k3s re-registered.
+- Phase 12 recreates pods stuck in `ErrImageNeverPull` once their image is imported.
+
+### Added
+- Tests: duplicate `mountPath` detection and an address-plan check in `validate-manifests.sh`;
+  DNS record, unit-template and static-IP checks in `secrets-flow.sh` (46 checks).
+- AGENTS.md gotchas: docker-group membership vs. a running user manager, and linger for SSH-driven bootstraps.
+
+---
+
 ## [2.0.0] — 2026-12-11
 
 Breaking rewrite: new secrets model, federated identity, Linux + systemd only,

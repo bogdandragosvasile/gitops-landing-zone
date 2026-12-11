@@ -276,6 +276,16 @@ and every ExternalSecret. **Identity** owns FreeIPA and Keycloak.
   (`sudo loginctl enable-linger $USER`), so `/run/user/<uid>` (the tmpfs with the
   runtime secrets) survives the end of the session. Launch with
   `systemd-run --user --unit=lz-bootstrap …` so a dropped connection doesn't kill it.
+- `LoadCredentialEncrypted=` does not work in a **user** unit (it needs the
+  root-only host key). The user unit lets `lz start` call `systemd-creds --user decrypt`.
+- CoreDNS runs plugins in compiled order (`template` before `hosts`), and a
+  `template` block whose regex doesn't match answers NXDOMAIN unless it has
+  `fallthrough`. Keep every record of the zone as `template` blocks.
+- keycloak-config-cli owns LDAP `subComponents` completely: any mapper not
+  declared in `realm.yaml` (including Keycloak's defaults) is deleted.
+- An Argo CD sync operation is pinned to the revision it started with. If it keeps
+  retrying a manifest you've since fixed, remove `.operation` from the Application
+  and let automated sync start a new one.
 
 ## 10. Reporting back to the human
 
