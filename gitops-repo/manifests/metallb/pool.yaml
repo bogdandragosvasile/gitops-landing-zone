@@ -1,3 +1,18 @@
+# Two pools so nothing can take the ingress address by accident:
+#   lz-ingress  — only INGRESS_IP, never auto-assigned; Traefik requests it
+#                 explicitly (metallb.io/loadBalancerIPs in k3d-config.yaml).
+#   lz-pool     — everything else; any other LoadBalancer service (e.g.
+#                 headscale-derp) is auto-assigned from here.
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: lz-ingress
+  namespace: metallb-system
+spec:
+  addresses:
+    - ${INGRESS_IP}/32
+  autoAssign: false
+---
 apiVersion: metallb.io/v1beta1
 kind: IPAddressPool
 metadata:
@@ -14,4 +29,5 @@ metadata:
   namespace: metallb-system
 spec:
   ipAddressPools:
+    - lz-ingress
     - lz-pool

@@ -16,7 +16,8 @@ them as the code changes.
 | `172.20.0.11` | `openbao` | raft, TLS 1.3, static seal; host `127.0.0.1:8200` |
 | `172.20.0.12` | `freeipa` | LDAP(S), Kerberos, CA; reached directly on the bridge |
 | `172.20.0.64/26` | dynamic | k3d nodes, databases, runner |
-| `172.20.0.200–220` | MetalLB pool | Traefik pinned to `.200` |
+| `172.20.0.200` | ingress | MetalLB pool `lz-ingress` (never auto-assigned) → Traefik |
+| `172.20.0.201–220` | MetalLB pool `lz-pool` | any other LoadBalancer service (e.g. Headscale STUN) |
 
 ## Secrets trust chain
 

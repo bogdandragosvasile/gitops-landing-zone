@@ -130,6 +130,24 @@ for app in "$WORK"/gitops/apps/*.yaml; do
   [[ -z "$dups" ]] || err "$name: duplicate volume mountPath: $dups"
 done
 
+# --- MetalLB address plan ---------------------------------------------------------
+# INGRESS_IP must not sit inside the auto-assign pool, or any other
+# LoadBalancer service can grab it first and Traefik gets no address.
+if python3 - "$INGRESS_IP" "$METALLB_IP_START" "$METALLB_IP_END" "$DOCKER_SUBNET" "$DOCKER_IP_RANGE" <<'PY'
+import ipaddress as ip, sys
+ing, start, end, subnet, dyn = sys.argv[1:]
+ing, start, end = ip.ip_address(ing), ip.ip_address(start), ip.ip_address(end)
+subnet, dyn = ip.ip_network(subnet), ip.ip_network(dyn)
+problems = []
+if start <= ing <= end: problems.append("INGRESS_IP is inside METALLB_IP_START..END")
+for a in (ing, start, end):
+    if a not in subnet: problems.append(f"{a} outside DOCKER_SUBNET")
+    if a in dyn: problems.append(f"{a} inside DOCKER_IP_RANGE (docker may hand it out)")
+print("; ".join(problems)); sys.exit(1 if problems else 0)
+PY
+then log_ok "MetalLB address plan (ingress $INGRESS_IP, pool $METALLB_IP_START-$METALLB_IP_END)"
+else err "MetalLB address plan"; fi
+
 # --- 4. Bootstrap-only manifests + k3d -------------------------------------------
 log_step "k3d config + embedded manifests"
 for i in $(seq 0 $(( $(yq '.files | length' "$WORK/k3d-config.yaml") - 1 ))); do
